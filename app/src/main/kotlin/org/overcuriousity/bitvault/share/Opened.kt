@@ -1,11 +1,14 @@
 package org.overcuriousity.bitvault.share
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.overcuriousity.bitvault.api.ApiError
 import org.overcuriousity.bitvault.api.PasteRead
 import org.overcuriousity.bitvault.crypto.Bvc
+import org.overcuriousity.bitvault.crypto.BvcException
+import org.overcuriousity.bitvault.crypto.WrongPassword
 import java.util.Base64
 
 /** A paste ready to show. `link` is the short link when the server has one. */
@@ -29,13 +32,27 @@ fun opened(read: PasteRead): Opened = Opened(
     expiresAt = read.expiresAt,
 )
 
-/** Opens a Secret paste's container with `password`; throws [org.overcuriousity.bitvault.crypto.WrongPassword]. */
+/**
+ * Opens a Secret paste's container with `password`. A wrong password throws
+ * [org.overcuriousity.bitvault.crypto.WrongPassword]; anything else amiss is [ApiError.Damaged].
+ */
 fun openedSecret(read: PasteRead, password: CharArray): Opened {
-    val container = Base64.getDecoder().decode(read.content)
-    val envelope = Json.parseToJsonElement(String(Bvc.open(password, container), Charsets.UTF_8)).jsonObject
-    return opened(read).copy(
-        text = envelope["text"]?.jsonPrimitive?.content ?: "",
-        isLink = false,
-        fileNames = (envelope["files"] as? JsonArray)?.map { it.jsonPrimitive.content } ?: emptyList(),
-    )
+    try {
+        val container = Base64.getDecoder().decode(read.content)
+        val envelope = Json.parseToJsonElement(String(Bvc.open(password, container), Charsets.UTF_8)).jsonObject
+        val text = envelope["text"]?.jsonPrimitive?.takeIf { it.isString }?.content ?: throw ApiError.Damaged
+        val files = envelope["files"]?.jsonArray?.map {
+            it.jsonPrimitive.takeIf { p -> p.isString }?.content ?: throw ApiError.Damaged
+        } ?: emptyList()
+        return opened(read).copy(text = text, isLink = false, fileNames = files)
+    } catch (e: WrongPassword) {
+        throw e
+    } catch (e: ApiError) {
+        throw e
+    } catch (e: BvcException) {
+        throw ApiError.Damaged
+    } catch (e: IllegalArgumentException) {
+        // Bad base64, or JSON of the wrong shape; SerializationException is one too.
+        throw ApiError.Damaged
+    }
 }

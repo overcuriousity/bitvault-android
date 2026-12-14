@@ -24,6 +24,9 @@ sealed class ApiError(override val message: String) : Exception(message) {
     /** 404 on a read. */
     object NotFound : ApiError("No paste has these words any more. It may have expired or been read for the last time.")
 
+    /** A Secret paste that opens but is not shaped as bitvault writes it, or in a format this app cannot read. */
+    object Damaged : ApiError("This paste could not be opened. It may be damaged.")
+
     /** 422 and other refusals; carries the server's own sentence. */
     class Invalid(val serverMessage: String) : ApiError(serverMessage)
     object FileUnreadable : ApiError("That file could not be read. Share it again.")

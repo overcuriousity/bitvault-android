@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.overcuriousity.bitvault.api.ApiError
 import org.overcuriousity.bitvault.api.FileItem
 import org.overcuriousity.bitvault.api.PasteRead
 import org.overcuriousity.bitvault.crypto.Bvc
@@ -63,5 +64,33 @@ class OpenedTest {
         val o = openedSecret(read(content = sealed(json, "pw"), encrypted = true), "pw".toCharArray())
         assertEquals(text, o.text)
         assertEquals(listOf("ä \"x\".txt"), o.fileNames)
+    }
+
+    private fun damaged(r: PasteRead, pw: String = "pw") {
+        try {
+            openedSecret(r, pw.toCharArray())
+            fail("expected Damaged")
+        } catch (e: ApiError) {
+            assertEquals(ApiError.Damaged, e)
+        }
+    }
+
+    private fun b64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+
+    @Test fun damaged_bad_base64() = damaged(read(content = "!!not base64!!", encrypted = true))
+
+    @Test fun damaged_non_json() = damaged(read(content = sealed("plain words", "pw"), encrypted = true))
+
+    @Test fun damaged_without_text() = damaged(read(content = sealed("""{"files":[]}""", "pw"), encrypted = true))
+
+    @Test fun damaged_non_string_file_name() = damaged(read(content = sealed("""{"text":"x","files":[null]}""", "pw"), encrypted = true))
+
+    @Test fun damaged_unsupported_iterations() {
+        val c = Base64.getDecoder().decode(sealed("""{"text":"x","files":[]}""", "pw"))
+        c[6] = 0
+        c[7] = 0
+        c[8] = 0
+        c[9] = 1
+        damaged(read(content = b64(c), encrypted = true))
     }
 }
