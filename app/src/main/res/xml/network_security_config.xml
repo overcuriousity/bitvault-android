@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  System trust store only: certificates the user installed are not trusted, and there are no
+  debug overrides. Cleartext is permitted here because the app itself decides: allowedBaseUrl
+  (settings/BaseUrl.kt) lets plain http through only with "Allow plain http" and only to loopback,
+  RFC 1918 or .local hosts. Every request goes through an Api built from that check.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BitVault</string>
+    <string name="share_label">BitVault paste</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_intro">Enter the address of your bitvault server. Shares go only there.</string>
+    <string name="settings_first_share">Set up your bitvault server first; your share waits here.</string>
+    <string name="instance_url">Server address</string>
+    <string name="instance_url_hint">https://paste.example.org</string>
+    <string name="check">Check</string>
+    <string name="checking">Checking…</string>
+    <string name="check_ok">%1$s, bitvault %2$s</string>
+    <string name="check_first">Check the server before saving.</string>
+    <string name="allow_http">Allow plain http</string>
+    <string name="allow_http_note">Only for local addresses such as 192.168.1.10 or myserver.local.</string>
+    <string name="bad_address">Enter an https address, or allow plain http for a local address.</string>
+    <string name="uploader_password">Uploader password</string>
+    <string name="uploader_password_note">This server asks for a password to create pastes.</string>
+    <string name="uploader_password_saved">A password is saved. Type a new one to replace it.</string>
+    <string name="uploader_password_forget">Forget saved password</string>
+    <string name="defaults">Defaults</string>
+    <string name="auto_apply">Apply defaults without asking</string>
+    <string name="auto_apply_note">Private and Secret pastes still ask for their password.</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved.</string>
+
+    <!-- Options -->
+    <string name="privacy">Privacy</string>
+    <string name="expiry">Expires after</string>
+    <string name="burn_after">Burn after reads</string>
+    <string name="burn_after_note">0 is off.</string>
+    <string name="burn_after_invalid">Enter a whole number, 0 or more.</string>
+    <string name="editable">Editable</string>
+    <string name="syntax">Syntax</string>
+    <string name="syntax_auto">Automatic</string>
+    <string name="paste_password">Password</string>
+    <string name="paste_password_note_private">Readers need this password to open the paste.</string>
+    <string name="paste_password_note_secret">The paste is encrypted with this password on this phone. Without it nobody can open it, not even the server.</string>
+
+    <string name="privacy_public">Public</string>
+    <string name="privacy_unlisted">Unlisted</string>
+    <string name="privacy_readonly">Read-only</string>
+    <string name="privacy_private">Private</string>
+    <string name="privacy_secret">Secret</string>
+
+    <string name="expiry_1min">1 minute</string>
+    <string name="expiry_10min">10 minutes</string>
+    <string name="expiry_1hour">1 hour</string>
+    <string name="expiry_24hour">24 hours</string>
+    <string name="expiry_3days">3 days</string>
+    <string name="expiry_1week">1 week</string>
+    <string name="expiry_1month">1 month</string>
+    <string name="expiry_6months">6 months</string>
+    <string name="expiry_1year">1 year</string>
+    <string name="expiry_2years">2 years</string>
+    <string name="expiry_4years">4 years</string>
+    <string name="expiry_8years">8 years</string>
+    <string name="expiry_16years">16 years</string>
+    <string name="expiry_never">Never</string>
+
+    <!-- Share sheet -->
+    <string name="sheet_title">New paste on %1$s</string>
+    <string name="sheet_title_plain">New paste</string>
+    <string name="loading">Asking the server for its options…</string>
+    <string name="create">Create</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="try_again">Try again</string>
+    <string name="open_settings">Settings</string>
+    <plurals name="shared_files">
+        <item quantity="one">%1$d file, %2$s</item>
+        <item quantity="other">%1$d files, %2$s</item>
+    </plurals>
+    <string name="size_unknown">size unknown</string>
+    <string name="nothing_shared">Nothing came with this share. Share the text or file again.</string>
+    <string name="creating">Creating the paste…</string>
+    <string name="deriving">Deriving key (%1$d of %2$d)…</string>
+    <string name="uploading">Uploading… %1$d%%</string>
+    <string name="uploading_unknown">Uploading…</string>
+
+    <!-- Result -->
+    <string name="result_title">Paste created</string>
+    <string name="qr_description">QR code of the paste\'s link</string>
+    <string name="never_expires">Never expires</string>
+    <plurals name="expires_minutes">
+        <item quantity="one">Expires in %d minute</item>
+        <item quantity="other">Expires in %d minutes</item>
+    </plurals>
+    <plurals name="expires_hours">
+        <item quantity="one">Expires in %d hour</item>
+        <item quantity="other">Expires in %d hours</item>
+    </plurals>
+    <plurals name="expires_days">
+        <item quantity="one">Expires in %d day</item>
+        <item quantity="other">Expires in %d days</item>
+    </plurals>
+    <plurals name="expires_months">
+        <item quantity="one">Expires in %d month</item>
+        <item quantity="other">Expires in %d months</item>
+    </plurals>
+    <plurals name="expires_years">
+        <item quantity="one">Expires in %d year</item>
+        <item quantity="other">Expires in %d years</item>
+    </plurals>
+    <string name="needs_password">The reader also needs the password.</string>
+    <string name="copy_words">Copy words</string>
+    <string name="copy_link">Copy link</string>
+    <string name="share_link">Share link</string>
+    <string name="copied">Copied.</string>
+    <string name="done">Done</string>
+</resources>

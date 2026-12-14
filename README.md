@@ -13,7 +13,7 @@ Needs bitvault **2026.12.1** or newer (client-sealed Secret pastes and `GET /api
 
 ## Build
 
-Requires the Android SDK (platform 35) in `local.properties` (`sdk.dir=…`) or `ANDROID_HOME`, and a
+Requires the Android SDK (platform 37; the app targets 35) in `local.properties` (`sdk.dir=…`) or `ANDROID_HOME`, and a
 JDK 17 or newer to run Gradle.
 
 ```sh

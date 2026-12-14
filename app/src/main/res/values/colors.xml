@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The colour tokens bg-base and accent of bitvault 2026.12.1's kit tokens; see ui/Theme.kt. -->
+    <color name="bg_base">#F8F6F1</color>
+    <color name="icon_background">#386889</color>
+    <color name="icon_foreground">#FFFFFF</color>
+</resources>
