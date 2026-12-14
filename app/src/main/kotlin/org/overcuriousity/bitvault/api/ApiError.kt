@@ -14,5 +14,7 @@ sealed class ApiError(override val message: String) : Exception(message) {
     object RateLimited : ApiError("Too many pastes in a short time. Wait a minute and try again.")
     /** 422 and other refusals; carries the server's own sentence. */
     class Invalid(val serverMessage: String) : ApiError(serverMessage)
+    object FileUnreadable : ApiError("That file could not be read. Share it again.")
+    object Redirected : ApiError("The server redirected elsewhere. Enter its final https address in Settings.")
     object Server : ApiError("The server had a problem. Try again later.")
 }

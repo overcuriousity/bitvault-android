@@ -197,8 +197,71 @@ class ApiTest {
 
     @Test fun transport_errors_map() {
         val tls = Api(server.url("/"), { null }, OkHttpClient.Builder().addInterceptor { throw SSLHandshakeException("x") }.build())
-        assertEquals(ApiError.Certificate, failure { tls.config() })
+        assertEquals(ApiError.Unreachable, failure { tls.config() }) // a bare handshake failure is not a certificate problem
         val down = Api(server.url("/"), { null }, OkHttpClient.Builder().addInterceptor { throw IOException("down") }.build())
         assertEquals(ApiError.Unreachable, failure { down.config() })
+    }
+
+    @Test fun file_open_runtime_exception_is_file_unreadable() {
+        val f = SharedFile("a.txt", 3) { throw SecurityException("revoked") }
+        assertEquals(ApiError.FileUnreadable, failure { api.create(null, listOf(f), opts(), null) })
+        val g = SharedFile("a.txt", 3) { throw SecurityException("revoked") }
+        assertEquals(
+            ApiError.FileUnreadable,
+            failure { api.createSecret(null, listOf(g), opts("secret"), "pw".toCharArray()) {} },
+        )
+    }
+
+    private fun brokenStream() = object : java.io.InputStream() {
+        override fun read(): Int = throw IOException("provider died")
+        override fun read(b: ByteArray, off: Int, len: Int): Int = throw IOException("provider died")
+    }
+
+    @Test fun file_read_io_failure_is_file_unreadable() {
+        val f = SharedFile("a.txt", 3) { brokenStream() }
+        assertEquals(ApiError.FileUnreadable, failure { api.create(null, listOf(f), opts(), null) })
+        val g = SharedFile("a.txt", 3) { brokenStream() }
+        assertEquals(
+            ApiError.FileUnreadable,
+            failure { api.createSecret(null, listOf(g), opts("secret"), "pw".toCharArray()) {} },
+        )
+    }
+
+    @Test fun ssl_transport_failure_is_unreachable_and_cert_failure_is_certificate() {
+        fun apiThrowing(e: IOException) =
+            Api(server.url("/"), { null }, OkHttpClient.Builder().addInterceptor { throw e }.build())
+        assertEquals(ApiError.Unreachable, failure { apiThrowing(javax.net.ssl.SSLException("Connection reset")).config() })
+        val cert = SSLHandshakeException("x").also {
+            it.initCause(java.security.cert.CertPathValidatorException("untrusted"))
+        }
+        assertEquals(ApiError.Certificate, failure { apiThrowing(cert).config() })
+        assertEquals(
+            ApiError.Certificate,
+            failure { apiThrowing(javax.net.ssl.SSLPeerUnverifiedException("host")).config() },
+        )
+    }
+
+    @Test fun redirects_are_not_followed() {
+        val other = MockWebServer().also { it.start() }
+        try {
+            other.enqueue(MockResponse.Builder().body(createdJson).build())
+            uploader = "up"
+            server.enqueue(
+                MockResponse.Builder().code(307).addHeader("Location", other.url("/api/v1/pastes").toString()).build(),
+            )
+            assertEquals(ApiError.Redirected, failure { api.create("t", emptyList(), opts("private"), "pw".toCharArray()) })
+            assertEquals(0, other.requestCount)
+            server.enqueue(MockResponse.Builder().code(301).addHeader("Location", "https://elsewhere/").build())
+            assertEquals(ApiError.Redirected, failure { api.config() })
+        } finally {
+            other.close()
+        }
+    }
+
+    @Test fun file_bodies_are_one_shot() {
+        val f = SharedFile("a", 1) { ByteArrayInputStream(ByteArray(1)) }
+        assertTrue(Api.PlainBody(f).isOneShot())
+        assertTrue(Api.SealedBody(f, "pw".toCharArray()) {}.isOneShot())
+        assertTrue(Api.CountingBody(Api.PlainBody(f)) {}.isOneShot())
     }
 }

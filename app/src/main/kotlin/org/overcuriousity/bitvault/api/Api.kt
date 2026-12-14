@@ -3,7 +3,10 @@ package org.overcuriousity.bitvault.api
 import java.io.IOException
 import java.io.InputStream
 import java.security.SecureRandom
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
 import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
@@ -57,8 +60,10 @@ sealed interface Progress {
 class Api(
     private val baseUrl: HttpUrl,
     private val uploaderPassword: () -> String?,
-    private val client: OkHttpClient,
+    client: OkHttpClient,
 ) {
+    // A redirect could carry the uploader password or a Private paste to another host.
+    private val client = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
     private val json = Json { ignoreUnknownKeys = true }
     private val octet = "application/octet-stream".toMediaType()
     private val random = SecureRandom()
@@ -66,6 +71,7 @@ class Api(
     suspend fun config(): ServerConfig {
         val req = Request.Builder().url(url("config")).get().build()
         val (code, body) = call(req)
+        if (code in 300..399) throw ApiError.Redirected
         if (code == 404) throw ApiError.TooOld
         if (code !in 200..299) throw errorFor(code, body)
         return decode(body)
@@ -141,6 +147,7 @@ class Api(
     private suspend fun post(body: RequestBody): Created {
         val req = Request.Builder().url(url("pastes")).post(body).build()
         val (code, text) = call(req)
+        if (code in 300..399) throw ApiError.Redirected
         if (code !in 200..299) throw errorFor(code, text)
         return decode(text)
     }
@@ -196,40 +203,94 @@ class Api(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: FileUnreadableException) {
+            throw ApiError.FileUnreadable
         } catch (e: SSLException) {
-            throw ApiError.Certificate
+            throw if (isCertificateProblem(e)) ApiError.Certificate else ApiError.Unreachable
         } catch (e: IOException) {
             throw ApiError.Unreachable
         }
     }
 
+    private fun isCertificateProblem(e: Throwable): Boolean {
+        var t: Throwable? = e
+        var depth = 0
+        while (t != null && depth++ < 10) {
+            if (t is SSLPeerUnverifiedException || t is CertificateException || t is CertPathValidatorException) return true
+            t = t.cause
+        }
+        return false
+    }
+
+    private class FileUnreadableException(cause: Throwable) : IOException("file unreadable", cause)
+
+    /** Turns every failure of the file's own stream into [FileUnreadableException]. */
+    private class GuardedStream(private val inner: InputStream) : InputStream() {
+        private inline fun <T> guard(block: () -> T): T =
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                throw FileUnreadableException(e)
+            }
+
+        override fun read(): Int = guard { inner.read() }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = guard { inner.read(b, off, len) }
+        override fun close() = guard { inner.close() }
+    }
+
+    private companion object {
+    fun openGuarded(file: SharedFile): InputStream =
+        try {
+            GuardedStream(file.open())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            throw FileUnreadableException(e)
+        }
+    }
+
     /** An unsealed file, streamed from its source. */
-    private class PlainBody(private val file: SharedFile) : RequestBody() {
+    internal class PlainBody(private val file: SharedFile) : RequestBody() {
         override fun contentType() = "application/octet-stream".toMediaType()
         override fun contentLength() = file.size ?: -1L
+        override fun isOneShot() = true
         override fun writeTo(sink: BufferedSink) {
-            file.open().source().use { sink.writeAll(it) }
+            openGuarded(file).use { sink.writeAll(it.source()) }
         }
     }
 
     /** A file sealed while it streams; `onStart` fires when sealing begins. */
-    private class SealedBody(
+    internal class SealedBody(
         private val file: SharedFile,
         private val password: CharArray,
         private val onStart: () -> Unit,
     ) : RequestBody() {
         override fun contentType() = "application/octet-stream".toMediaType()
         override fun contentLength() = file.size?.let { Bvc.sealedLength(it) } ?: -1L
+        override fun isOneShot() = true
         override fun writeTo(sink: BufferedSink) {
             onStart()
-            file.open().use { input -> Bvc.seal(password, input, sink.outputStream()) }
+            openGuarded(file).use { input ->
+                try {
+                    Bvc.seal(password, input, sink.outputStream())
+                } catch (e: IOException) {
+                    throw e
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: RuntimeException) {
+                    throw FileUnreadableException(e)
+                }
+            }
         }
     }
 
     /** Reports bytes handed to the connection. */
-    private class CountingBody(private val inner: RequestBody, private val onSent: (Long) -> Unit) : RequestBody() {
+    internal class CountingBody(private val inner: RequestBody, private val onSent: (Long) -> Unit) : RequestBody() {
         override fun contentType() = inner.contentType()
         override fun contentLength() = inner.contentLength()
+        override fun isOneShot() = inner.isOneShot()
         override fun writeTo(sink: BufferedSink) {
             var sent = 0L
             val counting = object : ForwardingSink(sink) {
