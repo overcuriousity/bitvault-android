@@ -17,17 +17,53 @@ fun sharedFile(displayName: String?, size: Long?, open: () -> InputStream): Shar
     SharedFile(displayName?.takeIf { it.isNotBlank() } ?: "file", size?.takeIf { it >= 0 }, open)
 
 /**
- * Reads an ACTION_SEND or ACTION_SEND_MULTIPLE intent. Thin Android glue over [sharedFile];
- * not unit-tested (needs a real Intent and ContentResolver).
+ * Only `content:` URIs may be opened. A `file:` URI would be read with this app's own permissions,
+ * so any app could make BitVault upload BitVault's private files (a confused deputy); other
+ * schemes are not files at all. Pure, on the scheme string.
+ */
+fun isShareableScheme(scheme: String?): Boolean = scheme == "content" // ContentResolver.SCHEME_CONTENT; exact, as openInputStream compares it
+
+/** The items whose scheme passes [isShareableScheme], and how many were dropped. */
+fun <T> keepShareable(items: List<T>, scheme: (T) -> String?): Pair<List<T>, Int> {
+    val kept = items.filter { isShareableScheme(scheme(it)) }
+    return kept to (items.size - kept.size)
+}
+
+/**
+ * Whether a share is unreadable: something was dropped or failed to parse and nothing usable is
+ * left. A share that never carried anything is not this case (see [Incoming.isEmpty]).
+ */
+fun unreadable(text: String?, keptFiles: Int, dropped: Int): Boolean =
+    dropped > 0 && text.isNullOrEmpty() && keptFiles == 0
+
+val Incoming.isEmpty: Boolean get() = text.isNullOrEmpty() && files.isEmpty()
+
+/** A share that cannot be read: a bad parcel, or only URIs that may not be opened. */
+class UnreadableShare : Exception("That share could not be read. Share it again from the app it came from.")
+
+/**
+ * Reads an ACTION_SEND or ACTION_SEND_MULTIPLE intent. Thin Android glue over [sharedFile] and
+ * [keepShareable]; not unit-tested (needs a real Intent and ContentResolver). Queries the provider
+ * for names and sizes, so call it off the main thread. Throws [UnreadableShare] for a malformed
+ * intent or when only non-`content:` URIs came; those are dropped, never opened.
  */
 fun incomingFrom(intent: Intent, resolver: ContentResolver): Incoming {
-    val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotEmpty() }
-    val uris: List<Uri> = when (intent.action) {
-        Intent.ACTION_SEND -> listOfNotNull(streamExtra(intent))
-        Intent.ACTION_SEND_MULTIPLE -> streamListExtra(intent)
-        else -> emptyList()
+    val text: String?
+    val uris: List<Uri>
+    try {
+        text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotEmpty() }
+        uris = when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(streamExtra(intent))
+            Intent.ACTION_SEND_MULTIPLE -> streamListExtra(intent).filterNotNull()
+            else -> emptyList()
+        }
+    } catch (e: RuntimeException) {
+        // BadParcelableException and friends from a malformed extra of another app.
+        throw UnreadableShare()
     }
-    return Incoming(text, uris.map { fileFor(it, resolver) })
+    val (kept, dropped) = keepShareable(uris) { it.scheme }
+    if (unreadable(text, kept.size, dropped)) throw UnreadableShare()
+    return Incoming(text, kept.map { fileFor(it, resolver) })
 }
 
 private fun streamExtra(intent: Intent): Uri? =

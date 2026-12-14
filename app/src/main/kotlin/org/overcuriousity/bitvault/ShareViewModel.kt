@@ -1,6 +1,7 @@
 package org.overcuriousity.bitvault
 
 import android.app.Application
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -20,6 +21,9 @@ import org.overcuriousity.bitvault.api.ServerConfig
 import org.overcuriousity.bitvault.settings.allowedBaseUrl
 import org.overcuriousity.bitvault.share.CreatePaste
 import org.overcuriousity.bitvault.share.Incoming
+import org.overcuriousity.bitvault.share.UnreadableShare
+import org.overcuriousity.bitvault.share.incomingFrom
+import org.overcuriousity.bitvault.share.isEmpty
 import org.overcuriousity.bitvault.share.LimitError
 import org.overcuriousity.bitvault.share.resolve
 
@@ -28,8 +32,16 @@ sealed interface ShareState {
     data class Loading(val cached: ServerConfig?) : ShareState
     /** No instance saved yet, or the user asked for settings: the share waits in this ViewModel. */
     data object NeedsSettings : ShareState
-    /** The options sheet. `notice` is a sentence to show above Create, e.g. the server's refusal. */
-    data class Sheet(val config: ServerConfig, val options: Options, val notice: String? = null) : ShareState
+    /**
+     * The options sheet. `notice` is a sentence to show above Create, e.g. the server's refusal.
+     * `uploaderPasswordMissing`: the server needs one and none is saved; Create waits for Settings.
+     */
+    data class Sheet(
+        val config: ServerConfig,
+        val options: Options,
+        val notice: String? = null,
+        val uploaderPasswordMissing: Boolean = false,
+    ) : ShareState
     /** Creating; `progress` is null until the first callback. */
     data class Working(val progress: Progress?) : ShareState
     data class Result(val created: Created) : ShareState
@@ -37,7 +49,13 @@ sealed interface ShareState {
      * One sentence and a way forward. `back` returns to the sheet as it was; null means the
      * config fetch failed and "Try again" fetches it again. `badAddress` shows the address rule.
      */
-    data class Failed(val message: String?, val back: Sheet? = null, val badAddress: Boolean = false) : ShareState
+    data class Failed(
+        val message: String?,
+        val back: Sheet? = null,
+        val badAddress: Boolean = false,
+        /** The share itself is unusable: only Close helps. */
+        val unreadable: Boolean = false,
+    ) : ShareState
 }
 
 /**
@@ -50,17 +68,43 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<ShareState> = _state
 
     private var incoming: Incoming? = null
+    private var started = false
+    /** The activity was recreated (process death): never create without a tap. */
+    private var restored = false
     private var job: Job? = null
     /** The sheet a running create came from, for Cancel and Back. */
     private var lastSheet: ShareState.Sheet? = null
 
     val shared: Incoming? get() = incoming
 
-    /** Takes the share once; a recreated activity (rotation) keeps the first one. */
-    fun start(incoming: Incoming) {
-        if (this.incoming != null) return
-        this.incoming = incoming
-        load()
+    /**
+     * Takes the share once; a rotation keeps this ViewModel and the first share. Reads the intent
+     * off the main thread (provider queries can be slow; a bad parcel must not crash). `restored`
+     * is true when the activity comes back from saved state, e.g. after process death: the intent
+     * is read again, but the sheet always opens, so no second paste is created without a tap.
+     */
+    fun start(intent: Intent, restored: Boolean) {
+        if (started) return
+        started = true
+        this.restored = restored
+        _state.value = ShareState.Loading(null)
+        job = viewModelScope.launch {
+            val read = withContext(Dispatchers.IO) {
+                try {
+                    incomingFrom(intent, bv.contentResolver)
+                } catch (e: UnreadableShare) {
+                    null
+                } catch (e: RuntimeException) {
+                    null
+                }
+            }
+            if (read == null) {
+                _state.value = ShareState.Failed(UnreadableShare().message, unreadable = true)
+                return@launch
+            }
+            incoming = read
+            load()
+        }
     }
 
     fun openSettings() {
@@ -73,8 +117,8 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
         val incoming = incoming ?: return
         job?.cancel()
         job = viewModelScope.launch {
-            if (incoming.text.isNullOrEmpty() && incoming.files.isEmpty()) {
-                _state.value = ShareState.Failed(bv.getString(R.string.nothing_shared))
+            if (incoming.isEmpty) {
+                _state.value = ShareState.Failed(bv.getString(R.string.nothing_shared), unreadable = true)
                 return@launch
             }
             val prefs = bv.settings.prefs.first()
@@ -97,16 +141,21 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
             }
             bv.settings.update { it.copy(cachedConfig = config) }
             val hasUploaderPw = withContext(Dispatchers.IO) { bv.secrets.uploaderPassword() != null }
-            val r = resolve(prefs, config, incoming.files.isNotEmpty(), hasUploaderPw)
-            val sheet = ShareState.Sheet(config, r.options, notice)
-            if (r.mustAsk || notice != null) _state.value = sheet else createFrom(sheet, null)
+            val r = resolve(prefs, config, incoming.files.isNotEmpty(), hasUploaderPw, restored)
+            val missing = config.uploaderPasswordRequired && !hasUploaderPw
+            val sheet = ShareState.Sheet(
+                config, r.options,
+                notice ?: if (missing) bv.getString(R.string.uploader_password_missing) else null,
+                uploaderPasswordMissing = missing,
+            )
+            if (r.mustAsk || sheet.notice != null) _state.value = sheet else createFrom(sheet, null)
         }
     }
 
     /** Create from the sheet. Takes ownership of `password`: it is wiped whatever happens. */
     fun create(options: Options, password: CharArray?) {
         val sheet = _state.value as? ShareState.Sheet
-        if (sheet == null) {
+        if (sheet == null || sheet.uploaderPasswordMissing) {
             password?.fill('\u0000')
             return
         }

@@ -25,7 +25,9 @@ data class Prefs(
     val cachedConfig: ServerConfig?,
 ) {
     companion object {
-        val DEFAULT = Prefs(null, false, true, null, null, null, null, null, null)
+        /** Auto-apply is off until the user turns it on (spec: "Auto-apply off (the default)"). */
+        const val DEFAULT_AUTO_APPLY = false
+        val DEFAULT = Prefs(null, false, DEFAULT_AUTO_APPLY, null, null, null, null, null, null)
     }
 }
 
@@ -52,7 +54,7 @@ class Settings(context: Context) {
         Prefs(
             instanceUrl = p[K.instanceUrl],
             allowHttp = p[K.allowHttp] ?: false,
-            autoApply = p[K.autoApply] ?: true,
+            autoApply = p[K.autoApply] ?: Prefs.DEFAULT_AUTO_APPLY,
             privacy = p[K.privacy],
             expiry = p[K.expiry],
             burnAfterReads = p[K.burn],
@@ -67,7 +69,7 @@ class Settings(context: Context) {
     suspend fun update(f: (Prefs) -> Prefs) {
         store.edit { p ->
             val old = Prefs(
-                p[K.instanceUrl], p[K.allowHttp] ?: false, p[K.autoApply] ?: true, p[K.privacy],
+                p[K.instanceUrl], p[K.allowHttp] ?: false, p[K.autoApply] ?: Prefs.DEFAULT_AUTO_APPLY, p[K.privacy],
                 p[K.expiry], p[K.burn], p[K.editable], p[K.syntax],
                 p[K.config]?.let { runCatching { json.decodeFromString<ServerConfig>(it) }.getOrNull() },
             )

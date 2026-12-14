@@ -79,4 +79,17 @@ class ResolveTest {
     fun files_only_drop_syntax() {
         assertNull(resolve(prefs(syntax = "rust"), config(), hasFiles = true).options.syntax)
     }
+
+    @Test
+    fun a_restored_share_always_asks() {
+        // Auto-apply on, Unlisted: would create at once, but not after the activity was recreated.
+        assertFalse(resolve(prefs(), config(), false).mustAsk)
+        assertTrue(resolve(prefs(), config(), false, restored = true).mustAsk)
+    }
+
+    @Test
+    fun auto_apply_is_off_by_default() {
+        assertFalse(Prefs.DEFAULT.autoApply)
+        assertTrue(resolve(Prefs.DEFAULT, config(), false).mustAsk)
+    }
 }

@@ -75,6 +75,7 @@
         <item quantity="other">%1$d files, %2$s</item>
     </plurals>
     <string name="size_unknown">size unknown</string>
+    <string name="uploader_password_missing">This server needs an uploader password. Add it in Settings.</string>
     <string name="nothing_shared">Nothing came with this share. Share the text or file again.</string>
     <string name="creating">Creating the paste…</string>
     <string name="deriving">Deriving key (%1$d of %2$d)…</string>

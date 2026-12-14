@@ -17,6 +17,9 @@ Install: `./gradlew :app:installDebug` (or `adb install app/build/outputs/apk/de
 - [ ] A server older than 2026.12.1: "This server is too old for the app. …"
 - [ ] A self-signed https server: "The server's certificate is not trusted by this phone. …"
       Installing that certificate as a user CA does not change this (system store only).
+- [ ] With `uploader_password` set on the server and none saved, share something: the sheet
+      shows "This server needs an uploader password. Add it in Settings.", Create is disabled,
+      and Settings opens in the sheet; after Save the share continues with the same content.
 - [ ] With `uploader_password` set on the server: the Uploader password field shows; a wrong one
       gives "The uploader password is missing or wrong. …" on create; the right one works.
 - [ ] Change the address to another server and Save: the saved uploader password is dropped.
@@ -50,6 +53,7 @@ For each:
 
 ## Auto-apply
 
+- [ ] Fresh install: "Apply defaults without asking" is off, and every share opens the sheet.
 - [ ] "Apply defaults without asking" on, default Unlisted: a share goes straight to the result.
 - [ ] Same with default Private or Secret: the sheet still opens and asks for the password.
 - [ ] Switch off: the sheet always opens.
@@ -66,9 +70,25 @@ For each:
 - [ ] Too many creates in a row (rate limit): "Too many pastes in a short time. …"
 - [ ] Rotate the phone with the sheet open and a password typed: the sheet stays; the password
       field is empty (not restored).
+- [ ] Auto-apply on, Unlisted default: share, wait for the result, put the app in the background,
+      `adb shell am kill org.overcuriousity.bitvault`, return to it: the sheet opens, no second
+      paste is created (check the server's list). Same while "Creating…" is showing.
 - [ ] Type a password, then `adb shell am kill org.overcuriousity.bitvault` with the app in the
       background and return to it: the share is read again, no password is restored.
 - [ ] Airplane mode during upload: "The server could not be reached. …", Back returns to the sheet.
 - [ ] Light and dark system theme: colours follow bitvault's; text stays readable.
 - [ ] Launcher icon: the bitvault mark on its blue square; themed icons (Android 13+) show the
       outline variant.
+
+## Hostile or broken shares
+
+- [ ] A `file://` URI is never opened. From adb:
+      `adb shell am start -a android.intent.action.SEND -t '*/*' --eu android.intent.extra.STREAM file:///data/data/org.overcuriousity.bitvault/shared_prefs/secrets.xml -n org.overcuriousity.bitvault/.ShareActivity`
+      shows "That share could not be read. Share it again from the app it came from." with only
+      Close, and nothing is uploaded (server log). With `--es android.intent.extra.TEXT hi` added,
+      only the text is offered, without a file.
+- [ ] A slow provider (a file from a cloud app that is not downloaded yet) shows "Asking the
+      server…"/Loading rather than freezing; no "app not responding" dialog.
+- [ ] A malformed extra (e.g. `--es android.intent.extra.STREAM notauri`, a String where a Uri
+      is expected) gives a plain sentence ("could not be read", or "Nothing came with this
+      share" where Android drops the mistyped extra itself) with Close, not a crash.

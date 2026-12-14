@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.overcuriousity.bitvault.api.ApiError
 import org.overcuriousity.bitvault.api.ServerConfig
+import org.overcuriousity.bitvault.settings.Prefs
 import org.overcuriousity.bitvault.settings.allowedBaseUrl
 import org.overcuriousity.bitvault.ui.burnValue
 
@@ -38,7 +39,7 @@ data class SettingsUi(
     /** null: the server's own setting, which is on whenever the switch is shown. */
     val editable: Boolean? = null,
     val syntax: String? = null,
-    val autoApply: Boolean = true,
+    val autoApply: Boolean = Prefs.DEFAULT_AUTO_APPLY,
     val saved: Boolean = false,
 ) {
     val config: ServerConfig? get() = (check as? Check.Ok)?.takeIf { it.url == url.trim() && it.allowHttp == allowHttp }?.config

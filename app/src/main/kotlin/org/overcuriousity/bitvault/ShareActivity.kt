@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.overcuriousity.bitvault.share.incomingFrom
 import org.overcuriousity.bitvault.ui.BitVaultTheme
 import org.overcuriousity.bitvault.ui.FailedSheet
 import org.overcuriousity.bitvault.ui.LoadingSheet
@@ -32,9 +31,9 @@ class ShareActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Read once per ViewModel; after process death the intent and its URI grants come back
-        // with the activity, so the share is read again rather than lost.
-        if (vm.shared == null) vm.start(incomingFrom(intent, contentResolver))
+        // After process death the intent and its URI grants come back with the activity, so the
+        // share is read again rather than lost; `restored` keeps it from creating a second paste.
+        vm.start(intent, restored = savedInstanceState != null)
         setContent {
             BitVaultTheme {
                 val state by vm.state.collectAsStateWithLifecycle()
@@ -48,7 +47,7 @@ class ShareActivity : ComponentActivity() {
                             modifier = m,
                             intro = stringResource(R.string.settings_first_share),
                         )
-                        is ShareState.Sheet -> vm.shared?.let { OptionsSheet(s, it, vm::create, ::close) }
+                        is ShareState.Sheet -> vm.shared?.let { OptionsSheet(s, it, vm::create, vm::openSettings, ::close) }
                         is ShareState.Working -> WorkingSheet(s, vm::cancel)
                         is ShareState.Result -> ResultScreen(s.created, ::close)
                         is ShareState.Failed -> FailedSheet(s, vm::retry, vm::openSettings, ::close)

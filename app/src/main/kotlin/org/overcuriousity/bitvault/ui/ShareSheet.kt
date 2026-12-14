@@ -70,6 +70,7 @@ fun OptionsSheet(
     state: ShareState.Sheet,
     incoming: Incoming,
     onCreate: (Options, CharArray?) -> Unit,
+    onSettings: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val config = state.config
@@ -106,6 +107,10 @@ fun OptionsSheet(
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp, androidx.compose.ui.Alignment.End), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+            if (state.uploaderPasswordMissing) {
+                // Settings continue the share after Save, as on first run.
+                OutlinedButton(onClick = onSettings) { Text(stringResource(R.string.open_settings)) }
+            }
             Button(
                 onClick = {
                     val options = form.options(config, hasFiles) ?: return@Button
@@ -113,7 +118,7 @@ fun OptionsSheet(
                     val chars = password.takeChars()
                     if (form.needsPassword) onCreate(options, chars) else { chars.fill('\u0000'); onCreate(options, null) }
                 },
-                enabled = form.canCreate(config, hasFiles, password.text.length),
+                enabled = !state.uploaderPasswordMissing && form.canCreate(config, hasFiles, password.text.length),
             ) { Text(stringResource(R.string.create)) }
         }
     }
@@ -169,6 +174,7 @@ fun FailedSheet(state: ShareState.Failed, onRetry: () -> Unit, onSettings: () ->
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = onClose) { Text(stringResource(R.string.close)) }
+            if (state.unreadable) return@Row
             OutlinedButton(onClick = onSettings) { Text(stringResource(R.string.open_settings)) }
             if (!state.badAddress) {
                 Button(onClick = onRetry) {

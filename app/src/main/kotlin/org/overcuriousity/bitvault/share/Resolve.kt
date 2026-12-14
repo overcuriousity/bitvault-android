@@ -13,6 +13,8 @@ fun resolve(
     config: ServerConfig,
     hasFiles: Boolean,
     hasUploaderPassword: Boolean = false,
+    /** The share activity was recreated (e.g. after process death): never create without a tap. */
+    restored: Boolean = false,
 ): Resolution {
     val privacy = prefs.privacy?.takeIf { it in config.privacyLevels } ?: config.defaultPrivacy
     val expiry = prefs.expiry?.takeIf { it in config.expiryChoices } ?: config.defaultExpiry
@@ -21,7 +23,7 @@ fun resolve(
     val editable = if (!config.editable || secret || privacy == "readonly") null else prefs.editable
     val syntax = if (hasFiles || secret) null
     else prefs.syntax?.takeIf { s -> config.syntaxChoices.any { it.value == s } }
-    val mustAsk = !prefs.autoApply || privacy == "private" || secret ||
+    val mustAsk = restored || !prefs.autoApply || privacy == "private" || secret ||
         (config.uploaderPasswordRequired && !hasUploaderPassword)
     return Resolution(Options(privacy, expiry, burn, editable, syntax), mustAsk)
 }
