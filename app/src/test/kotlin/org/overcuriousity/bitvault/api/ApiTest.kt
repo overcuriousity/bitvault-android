@@ -323,4 +323,16 @@ class ApiTest {
         server.enqueue(MockResponse.Builder().code(404).body("""{"error":{"code":"NOT_FOUND","message":"x"}}""").build())
         assertEquals(ApiError.NotFound, failure { api.read("a-b-c", null) })
     }
+
+    @Test fun read_refuses_control_characters_in_the_password() {
+        // A line break would end the header and could start another; no paste password has one.
+        assertEquals(ApiError.WrongPassword, failure { api.read("a-b-c", "a\r\nX-Evil: 1".toCharArray()) })
+        assertEquals(ApiError.WrongPassword, failure { api.read("a-b-c", "a\u0000b".toCharArray()) })
+        assertEquals(ApiError.WrongPassword, failure { api.read("a-b-c", "a\u007fb".toCharArray()) })
+        assertEquals(0, server.requestCount)
+        // A tab may stand in a header value.
+        server.enqueue(MockResponse.Builder().body(readJson).build())
+        runBlocking { api.read("a-b-c", "a\tb".toCharArray()) }
+        assertEquals("a\tb", server.takeRequest().headers["X-Paste-Password"])
+    }
 }

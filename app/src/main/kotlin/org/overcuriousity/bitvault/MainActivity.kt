@@ -9,12 +9,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.overcuriousity.bitvault.ui.BitVaultTheme
@@ -39,9 +36,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             BitVaultTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    // Plain `remember`, above the routes: kept while Settings or a paste is shown,
-                    // never written to saved state (typed text may be sensitive).
-                    val box = remember { TextFieldState() }
+                    // In the ViewModel's memory: kept across routes and rotation, never saved state.
+                    val box = vm.box
                     val state by vm.state.collectAsStateWithLifecycle()
                     BackHandler(enabled = state !is HomeState.Home) { vm.back() }
                     val m = Modifier.safeDrawingPadding()
@@ -51,7 +47,6 @@ class MainActivity : ComponentActivity() {
                             HomeScreen(box, enabled = false, {}, {}, m)
                             LaunchedEffect(s) {
                                 if (handOff(s.text)) {
-                                    box.clearText()
                                     vm.handedOff()
                                 } else {
                                     vm.handOffFailed()

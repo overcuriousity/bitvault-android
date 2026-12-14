@@ -28,8 +28,8 @@ import org.overcuriousity.bitvault.R
 import org.overcuriousity.bitvault.home.canSubmit
 
 /**
- * One text box: words or a link of a paste open it, anything else becomes a paste. `box` is the
- * caller's `remember`ed state, never saved state: typed text may be sensitive.
+ * One text box: words or a link of a paste open it, anything else becomes a paste. `box` is
+ * [org.overcuriousity.bitvault.HomeViewModel.box]: memory only, never saved state.
  */
 @Composable
 fun HomeScreen(box: TextFieldState, enabled: Boolean, onSubmit: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {

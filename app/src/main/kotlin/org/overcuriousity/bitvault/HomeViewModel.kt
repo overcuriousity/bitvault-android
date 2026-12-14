@@ -1,6 +1,8 @@
 package org.overcuriousity.bitvault
 
 import android.app.Application
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -11,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.overcuriousity.bitvault.api.Api
 import org.overcuriousity.bitvault.api.ApiError
 import org.overcuriousity.bitvault.api.PasteRead
@@ -28,6 +32,8 @@ import org.overcuriousity.bitvault.home.passwordFailure
 import org.overcuriousity.bitvault.home.secretNote
 import org.overcuriousity.bitvault.settings.allowedBaseUrl
 import org.overcuriousity.bitvault.share.Opened
+import org.overcuriousity.bitvault.share.hostKey
+import org.overcuriousity.bitvault.share.lookupText
 import org.overcuriousity.bitvault.share.openedSecret
 
 sealed interface HomeState {
@@ -64,14 +70,21 @@ sealed interface HomeState {
 }
 
 /**
- * The home box: Home → Working → Create | Password → Contents, or Failed. Contents, the typed text
- * waiting for Settings and a Secret paste's container live in memory only; after process death
- * the screen starts empty. Read passwords come in as CharArrays and are wiped after use.
+ * The home box: Home → Working → Create | Password → Contents, or Failed. The box's text, contents,
+ * the text waiting for Settings and a Secret paste's container live in this ViewModel's memory
+ * only (no SavedStateHandle): they survive a rotation, and after process death the screen starts
+ * empty. Read passwords come in as CharArrays and are wiped after use.
  */
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val bv = app as App
     private val _state = MutableStateFlow<HomeState>(HomeState.Home)
     val state: StateFlow<HomeState> = _state
+
+    /**
+     * The home box's text. Here rather than in `remember`, so a rotation or theme change keeps it;
+     * never in saved state, as typed text may be sensitive.
+     */
+    val box = TextFieldState()
 
     private var job: Job? = null
 
@@ -118,12 +131,17 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val api = bv.api(base)
         // Fresh each time: `lookup` and the text limit may have changed on the server.
         val config = api.config()
-        val found = if (config.lookup) api.lookup(text) else null
+        // Only text that could be an address is sent: never plain text meant for a Secret paste.
+        val ask = if (config.lookup) withContext(Dispatchers.Default) { lookupText(text, ownHosts(base, config)) } else null
+        val found = ask?.let { api.lookup(it) }
         when (val next = afterLookup(found, config.lookup)) {
             Next.Create -> create(text, config)
             is Next.Open -> open(api, next.words)
         }
     }
+
+    /** This server's hosts as links to its pastes name them: the instance and the short host. */
+    private fun ownHosts(base: HttpUrl, config: ServerConfig): Set<String> = setOfNotNull(hostKey(base), config.shortUrl?.toHttpUrlOrNull()?.let(::hostKey))
 
     private fun create(text: String, config: ServerConfig) {
         _state.value = if (overLimit(text, config.textLimitBytes)) {
@@ -229,9 +247,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         submit(text)
     }
 
-    /** The screen started the share flow with the text. */
+    /** The screen started the share flow with the text: the box empties. */
     fun handedOff() {
-        if (_state.value is HomeState.Create) _state.value = HomeState.Home
+        if (_state.value is HomeState.Create) {
+            box.clearText()
+            _state.value = HomeState.Home
+        }
     }
 
     /** The share flow could not be started, e.g. the text is too large for an Intent. */

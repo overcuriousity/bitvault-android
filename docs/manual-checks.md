@@ -51,6 +51,17 @@ on the web.
       it goes straight to creating. With a server text limit below its size: "The text can be at
       most … KB." and the text stays in the box. With a limit above it: the share sheet, or "That
       text is too long to pass on here. …" — never a crash.
+- [ ] Only text that could be an address is looked up (server log: no `POST /api/v1/lookup` for
+      prose, a password like `hunter2!`, four words such as `correct horse battery staple`, or a
+      link to another host). A Secret paste whose text is itself three BIP39 words still reaches
+      `/lookup` first (accepted: such text is an address).
+- [ ] Type text, rotate the phone, switch dark mode: the text stays in the box. Type text, put the
+      app in the background, `adb shell am kill org.overcuriousity.bitvault`, return: the box is
+      empty.
+- [ ] A Private password typed with a line break (paste one in): "That password does not open
+      this paste. …", no request reaches the server.
+- [ ] Known: Cancel on "Asking the server…" after the read was already sent may lose a
+      burn-after-reading paste (the server counted the read; the app dropped the answer).
 - [ ] Old server (2026.12.1, no `lookup`): typing a paste's words creates a new paste with those
       words as its text; no "not found" sentence.
 - [ ] Private paste made on the web: typing its words shows the password field. A wrong

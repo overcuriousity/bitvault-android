@@ -100,6 +100,9 @@ class Api(
     suspend fun read(words: String, password: CharArray?): PasteRead {
         val builder = Request.Builder().url(url("pastes", words)).get()
         if (password != null) {
+            // `addUnsafeNonAscii` does not check the value: a line break would end the header and
+            // could start another. No paste password holds a control character (tab aside).
+            if (password.any { (it < ' ' && it != '\t') || it == '\u007f' }) throw ApiError.WrongPassword
             builder.headers(Headers.Builder().addUnsafeNonAscii("X-Paste-Password", String(password)).build())
         }
         val (code, body) = call(builder.build())
