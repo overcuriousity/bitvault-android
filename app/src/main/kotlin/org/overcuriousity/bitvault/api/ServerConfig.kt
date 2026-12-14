@@ -24,6 +24,7 @@ data class ServerConfig(
     @SerialName("max_secret_file_mb") val maxSecretFileMb: Long,
     @SerialName("text_limit_bytes") val textLimitBytes: Long,
     @SerialName("kdf_iterations") val kdfIterations: Int,
+    val lookup: Boolean = false,
 )
 
 @Serializable

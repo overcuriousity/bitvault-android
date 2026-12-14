@@ -275,4 +275,52 @@ class ApiTest {
         assertTrue(Api.SealedBody(f, "pw".toCharArray()) {}.isOneShot())
         assertTrue(Api.CountingBody(Api.PlainBody(f)) {}.isOneShot())
     }
+
+    private val readJson = """{"id":1,"words":"a-b-c","url":"https://x/a-b-c","short_url":null,"privacy":"unlisted","kind":"text",
+        "syntax":null,"editable":false,"created_at":1,"expires_at":null,"burn_after_reads":0,"burned":false,
+        "encrypted":false,"content":"hi","files":[{"name":"a.txt","size":3,"url":"u"}],"future":1}"""
+
+    @Test fun lookup_posts_json_and_maps_404_to_null() {
+        server.enqueue(MockResponse.Builder().body("""{"words":"a-b-c","url":"https://x/a-b-c","short_url":null}""").build())
+        val found = runBlocking { api.lookup("a b c \"q\"") }
+        assertEquals(Found("a-b-c", "https://x/a-b-c", null), found)
+        val r = server.takeRequest()
+        assertEquals("POST", r.method)
+        assertEquals("/api/v1/lookup", r.url.encodedPath)
+        assertEquals("""{"text":"a b c \"q\""}""", r.body!!.utf8())
+        server.enqueue(MockResponse.Builder().code(404).body("""{"error":{"code":"NOT_FOUND","message":"x"}}""").build())
+        assertNull(runBlocking { api.lookup("zzz") })
+        server.enqueue(MockResponse.Builder().code(429).build())
+        assertEquals(ApiError.RateLimited, failure { api.lookup("zzz") })
+    }
+
+    @Test fun lookup_skips_long_text() {
+        assertNull(runBlocking { api.lookup("a".repeat(513)) })
+        assertNull(runBlocking { api.lookup("\u00e4".repeat(257)) })
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun read_sends_utf8_password_header() {
+        server.enqueue(MockResponse.Builder().body(readJson).build())
+        val read = runBlocking { api.read("a-b-c", "p\u00e4sswort".toCharArray()) }
+        assertEquals("hi", read.content)
+        assertEquals(listOf(FileItem("a.txt", 3)), read.files)
+        val r = server.takeRequest()
+        assertEquals("GET", r.method)
+        assertEquals("/api/v1/pastes/a-b-c", r.url.encodedPath)
+        val raw = r.headers.values("X-Paste-Password").single()
+        assertEquals("p\u00e4sswort", raw) // MockWebServer decodes header bytes as UTF-8; Latin-1 would show two characters for ä
+        server.enqueue(MockResponse.Builder().body(readJson).build())
+        runBlocking { api.read("a-b-c", null) }
+        assertNull(server.takeRequest().headers["X-Paste-Password"])
+    }
+
+    @Test fun read_maps_401_403_404() {
+        server.enqueue(MockResponse.Builder().code(401).body("""{"error":{"code":"PASSWORD_REQUIRED","message":"x"}}""").build())
+        assertEquals(ApiError.PasswordRequired, failure { api.read("a-b-c", null) })
+        server.enqueue(MockResponse.Builder().code(403).body("""{"error":{"code":"WRONG_PASSWORD","message":"x"}}""").build())
+        assertEquals(ApiError.WrongPassword, failure { api.read("a-b-c", "x".toCharArray()) })
+        server.enqueue(MockResponse.Builder().code(404).body("""{"error":{"code":"NOT_FOUND","message":"x"}}""").build())
+        assertEquals(ApiError.NotFound, failure { api.read("a-b-c", null) })
+    }
 }

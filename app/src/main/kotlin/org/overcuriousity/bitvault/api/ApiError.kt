@@ -15,6 +15,15 @@ sealed class ApiError(override val message: String) : Exception(message) {
     object TooLarge : ApiError("That is too large for this server. Share less, or fewer files at once.")
     object RateLimited : ApiError("Too many pastes in a short time. Wait a minute and try again.")
 
+    /** 401 on a read. */
+    object PasswordRequired : ApiError("This paste needs its password.")
+
+    /** 403 on a read. */
+    object WrongPassword : ApiError("That password does not open this paste. Check it and try again.")
+
+    /** 404 on a read. */
+    object NotFound : ApiError("No paste has these words any more. It may have expired or been read for the last time.")
+
     /** 422 and other refusals; carries the server's own sentence. */
     class Invalid(val serverMessage: String) : ApiError(serverMessage)
     object FileUnreadable : ApiError("That file could not be read. Share it again.")
