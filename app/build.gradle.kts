@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ktlint)
 }
 
 android {
@@ -12,11 +13,30 @@ android {
         applicationId = "org.overcuriousity.bitvault"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Defined once, in gradle.properties; release.yml checks the tag against versionName.
+        versionCode = providers.gradleProperty("bitvault.versionCode").get().toInt()
+        versionName = providers.gradleProperty("bitvault.versionName").get()
+    }
+    // Signed only when the release environment is complete (see README, Releasing); otherwise
+    // the release build stays unsigned, as in CI on push.
+    fun env(name: String) = providers.environmentVariable(name).orNull.orEmpty()
+    val signRelease = listOf(
+        "BITVAULT_KEYSTORE",
+        "BITVAULT_KEYSTORE_PASSWORD",
+        "BITVAULT_KEY_ALIAS",
+        "BITVAULT_KEY_PASSWORD",
+    ).all { env(it).isNotEmpty() }
+    if (signRelease) {
+        signingConfigs.create("release") {
+            storeFile = file(env("BITVAULT_KEYSTORE"))
+            storePassword = env("BITVAULT_KEYSTORE_PASSWORD")
+            keyAlias = env("BITVAULT_KEY_ALIAS")
+            keyPassword = env("BITVAULT_KEY_PASSWORD")
+        }
     }
     buildTypes {
         release {
+            if (signRelease) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

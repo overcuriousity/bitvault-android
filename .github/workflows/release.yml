@@ -1,0 +1,66 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - id: v
+        run: |
+          version="${TAG#v}"
+          app=$(sed -n 's/^bitvault\.versionName=//p' gradle.properties)
+          [ "$version" = "$app" ] || { echo "::error::Tag $TAG does not match versionName $app in gradle.properties."; exit 1; }
+          grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $version."; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+      - name: Build and sign
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          BITVAULT_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          BITVAULT_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          BITVAULT_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_B64" ] || { echo "::error::Secret KEYSTORE_B64 is not set."; exit 1; }
+          keystore="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$keystore"
+          trap 'rm -f "$keystore"' EXIT
+          BITVAULT_KEYSTORE="$keystore" ./gradlew --no-daemon assembleRelease
+      - name: Verify the signature and name the files
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          apk="$(find app/build/outputs/apk/release -name '*.apk')"
+          case "$apk" in *unsigned*) echo "::error::The release APK is unsigned."; exit 1;; esac
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)"
+          "$apksigner" verify --print-certs "$apk"
+          mkdir dist
+          cp "$apk" "dist/bitvault-$VERSION.apk"
+          (cd dist && sha256sum "bitvault-$VERSION.apk" > SHA256SUMS)
+          awk "/^## \\[$VERSION\\]/{f=1;next} /^## \\[/{f=0} f" CHANGELOG.md > dist/notes.md
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" dist/bitvault-*.apk dist/SHA256SUMS --title "$TAG" --notes-file dist/notes.md
