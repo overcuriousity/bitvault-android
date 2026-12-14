@@ -9,7 +9,7 @@ No Google Play Services, no Firebase, no analytics, no crash reporter.
 
 ## Requirements
 
-- bitvault **2026.12.1** or newer.
+- bitvault **2026.12.2** or newer to open pastes; creating works from **2026.12.1**.
 - The server is reached over https with a publicly trusted certificate, or over plain http to a local
   address (LAN, `.local`, localhost) after enabling that in the app's settings.
 - Android 8.0 (API 26) or newer.

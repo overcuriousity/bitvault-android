@@ -2,6 +2,24 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0]
+
+Opening pastes requires bitvault 2026.12.2 or later; creating works from 2026.12.1.
+
+### Added
+
+- The launcher opens a home screen with one text box. Typed text that is the address of a paste opens it: words with spaces or hyphens, any case, 4-letter prefixes, words run together, or a link to your instance. Text, links, file names, Private and Secret pastes (decrypted on the phone) are shown.
+- Anything else you type becomes a paste through the usual options.
+
+### Privacy
+
+- Only text that could be an address is ever looked up, so content you are about to encrypt is not sent first.
+- Read passwords are never stored.
+
+### Fixed
+
+- Typed words are split on any Unicode whitespace, as the server does.
+
 ## [0.1.0]
 
 Requires bitvault 2026.12.1 or later.
