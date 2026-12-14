@@ -65,7 +65,11 @@ private fun parseTyped(input: String): Boolean = parse(input, joined = true)
 
 /** Mirrors `parse_with`: three words, or (typed) one or two parts read as three joined words. */
 private fun parse(input: String, joined: Boolean): Boolean {
-    val parts = input.lowercase().split(Regex("[\\s-]+")).filter { it.isNotEmpty() }
+    val parts = input.lowercase()
+        .map { if (it.isWhitespace() || it == '-') ' ' else it }
+        .joinToString("")
+        .split(' ')
+        .filter { it.isNotEmpty() }
     return when {
         parts.size == 3 -> parts.all { findIn(it) != null }
         joined && parts.size in 1..2 -> readings(parts, 0) > 0

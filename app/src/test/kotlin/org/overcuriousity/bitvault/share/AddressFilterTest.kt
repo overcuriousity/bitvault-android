@@ -60,6 +60,10 @@ class AddressFilterTest {
         assertNull(send("apple banana cherry " + " ".repeat(10) + "x".repeat(60)))
     }
 
+    @Test fun words_split_on_any_unicode_whitespace() {
+        assertEquals("apple\u00A0banana\u3000cherry", send("apple\u00A0banana\u3000cherry"))
+    }
+
     @Test fun links_to_own_hosts_are_sent() {
         assertEquals("https://paste.example.org/apple-banana-cherry", send(" https://paste.example.org/apple-banana-cherry\n"))
         assertEquals("http://s.example.org/apple-banana-cherry/", send("http://s.example.org/apple-banana-cherry/"))
