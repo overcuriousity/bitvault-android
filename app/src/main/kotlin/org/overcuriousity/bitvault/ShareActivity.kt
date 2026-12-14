@@ -7,6 +7,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -37,8 +38,15 @@ class ShareActivity : ComponentActivity() {
         setContent {
             BitVaultTheme {
                 val state by vm.state.collectAsStateWithLifecycle()
-                val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-                ModalBottomSheet(onDismissRequest = ::close, sheetState = sheet) {
+                // While creating, a scrim tap, swipe or Back must not drop the share: Cancel is the way out.
+                val sheet = rememberModalBottomSheetState(
+                    skipPartiallyExpanded = true,
+                    confirmValueChange = { it != SheetValue.Hidden || vm.state.value !is ShareState.Working },
+                )
+                ModalBottomSheet(
+                    onDismissRequest = { if (vm.state.value !is ShareState.Working) close() },
+                    sheetState = sheet,
+                ) {
                     val m = Modifier.padding(bottom = 8.dp)
                     when (val s = state) {
                         is ShareState.Loading -> LoadingSheet(s, vm.shared, ::close)
@@ -57,9 +65,12 @@ class ShareActivity : ComponentActivity() {
         }
     }
 
-    /** Leaving the sheet stops any running create; its password is wiped by then. */
+    /**
+     * Leaving the sheet stops any running work; a create's password is wiped by then. Nothing is
+     * shown again first, so Done does not flash the options sheet.
+     */
     private fun close() {
-        vm.cancel()
+        vm.stop()
         finish()
     }
 }

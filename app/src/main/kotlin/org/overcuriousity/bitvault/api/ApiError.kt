@@ -12,7 +12,7 @@ sealed class ApiError(override val message: String) : Exception(message) {
 
     /** 403 on create. */
     object UploaderPassword : ApiError("The uploader password is missing or wrong. Check it in Settings.")
-    object TooLarge : ApiError("That is too large for this server.")
+    object TooLarge : ApiError("That is too large for this server. Share less, or fewer files at once.")
     object RateLimited : ApiError("Too many pastes in a short time. Wait a minute and try again.")
 
     /** 422 and other refusals; carries the server's own sentence. */

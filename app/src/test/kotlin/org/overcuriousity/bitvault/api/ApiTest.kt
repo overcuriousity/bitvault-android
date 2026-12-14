@@ -166,7 +166,11 @@ class ApiTest {
         for (secret in listOf("hi\"", "a.txt", "correct horse", "content\"; filename=\"a")) {
             assertFalse(secret, all.contains(secret))
         }
-        assertTrue(seen.any { it is Progress.Deriving })
+        // Content, verifier, then the one file: three key derivations.
+        assertEquals(
+            listOf(Progress.Deriving(1, 3), Progress.Deriving(2, 3), Progress.Deriving(3, 3)),
+            seen.filterIsInstance<Progress.Deriving>(),
+        )
         assertTrue(seen.last() is Progress.Uploading)
     }
 
@@ -189,10 +193,18 @@ class ApiTest {
             server.enqueue(resp)
             assertEquals(expected, failure { api.create("x", emptyList(), opts(), null) })
         }
+        assertEquals("That is too large for this server. Share less, or fewer files at once.", ApiError.TooLarge.message)
         server.enqueue(error(422, "INVALID", "That expiry is not offered."))
         val e = failure { api.create("x", emptyList(), opts(), null) }
         assertEquals("That expiry is not offered.", (e as ApiError.Invalid).serverMessage)
         assertEquals("That expiry is not offered.", e.message)
+    }
+
+    @Test fun non_ascii_uploader_password_is_uploader_password_error_without_a_request() {
+        uploader = "Passwört"
+        assertEquals(ApiError.UploaderPassword, failure { api.create("x", emptyList(), opts(), null) })
+        assertEquals(ApiError.UploaderPassword, failure { api.config() })
+        assertEquals(0, server.requestCount)
     }
 
     @Test fun transport_errors_map() {

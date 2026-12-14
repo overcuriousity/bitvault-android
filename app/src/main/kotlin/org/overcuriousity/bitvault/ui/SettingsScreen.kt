@@ -83,7 +83,14 @@ fun SettingsScreen(
             PasswordField(
                 uploaderPw,
                 stringResource(R.string.uploader_password),
-                stringResource(if (s.hasUploaderPassword) R.string.uploader_password_saved else R.string.uploader_password_note),
+                stringResource(
+                    when {
+                        s.uploaderPasswordInvalid -> R.string.uploader_password_ascii
+                        s.hasUploaderPassword -> R.string.uploader_password_saved
+                        else -> R.string.uploader_password_note
+                    },
+                ),
+                isError = s.uploaderPasswordInvalid,
             )
             if (s.hasUploaderPassword) {
                 TextButton(onClick = vm::forgetUploaderPassword) { Text(stringResource(R.string.uploader_password_forget)) }
@@ -107,8 +114,8 @@ fun SettingsScreen(
             Button(
                 onClick = {
                     val pw = uploaderPw.text.toString().takeIf { it.isNotEmpty() }
-                    uploaderPw.clearText()
-                    vm.save(pw, onSaved)
+                    // A refused password stays in the field, so it can be corrected.
+                    if (vm.save(pw, onSaved)) uploaderPw.clearText()
                 },
                 enabled = s.canSave,
             ) { Text(stringResource(R.string.save)) }

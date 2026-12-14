@@ -2,9 +2,11 @@ package org.overcuriousity.bitvault.settings
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -31,7 +33,11 @@ data class Prefs(
     }
 }
 
-private val Context.store: DataStore<Preferences> by preferencesDataStore("settings")
+// A corrupt file resets the settings rather than crashing every launch.
+private val Context.store: DataStore<Preferences> by preferencesDataStore(
+    "settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 private val json = Json { ignoreUnknownKeys = true }
 

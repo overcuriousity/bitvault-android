@@ -160,10 +160,11 @@ fun burnValue(text: String): Int? = text.toIntOrNull()?.takeIf { it >= 0 }
  * `rememberSaveable`, so the value is not written to saved state. Masked; password keyboard.
  */
 @Composable
-fun PasswordField(state: TextFieldState, label: String, note: String?, enabled: Boolean = true) {
+fun PasswordField(state: TextFieldState, label: String, note: String?, enabled: Boolean = true, isError: Boolean = false) {
     OutlinedSecureTextField(
         state = state,
         enabled = enabled,
+        isError = isError,
         label = { Text(label) },
         supportingText = note?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),

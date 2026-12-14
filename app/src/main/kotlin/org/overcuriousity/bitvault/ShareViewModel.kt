@@ -26,6 +26,7 @@ import org.overcuriousity.bitvault.share.UnreadableShare
 import org.overcuriousity.bitvault.share.incomingFrom
 import org.overcuriousity.bitvault.share.isEmpty
 import org.overcuriousity.bitvault.share.resolve
+import org.overcuriousity.bitvault.share.revalidate
 
 sealed interface ShareState {
     /** Fetching the config; `cached` (the last fetched one) only helps render, never to create. */
@@ -118,45 +119,64 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = ShareState.NeedsSettings
     }
 
-    /** Fetches the config, resolves the options, then creates at once or opens the sheet. */
-    fun load(notice: String? = null) {
+    /**
+     * Fetches the config, resolves the options, then creates at once or opens the sheet.
+     * `previous`: the sheet's choices after a refusal, kept where the fresh config still offers them.
+     */
+    fun load(notice: String? = null, previous: Options? = null) {
         val incoming = incoming ?: return
         job?.cancel()
         job = viewModelScope.launch {
-            if (incoming.isEmpty) {
-                _state.value = ShareState.Failed(bv.getString(R.string.nothing_shared), unreadable = true)
-                return@launch
+            try {
+                loadIn(incoming, notice, previous)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Anything unforeseen (e.g. a broken Keystore) is a plain sentence, never a crash.
+                _state.value = ShareState.Failed(ApiError.Server.message)
             }
-            val prefs = bv.settings.prefs.first()
-            val url = prefs.instanceUrl
-            if (url == null) {
-                _state.value = ShareState.NeedsSettings
-                return@launch
-            }
-            val base = allowedBaseUrl(url, prefs.allowHttp)
-            if (base == null) {
-                _state.value = ShareState.Failed(null, badAddress = true)
-                return@launch
-            }
-            _state.value = ShareState.Loading(prefs.cachedConfig)
-            val config = try {
-                bv.api(base).config()
-            } catch (e: ApiError) {
-                _state.value = ShareState.Failed(e.message)
-                return@launch
-            }
-            bv.settings.update { it.copy(cachedConfig = config) }
-            val hasUploaderPw = withContext(Dispatchers.IO) { bv.secrets.uploaderPassword() != null }
-            val r = resolve(prefs, config, incoming.files.isNotEmpty(), hasUploaderPw, restored)
-            val missing = config.uploaderPasswordRequired && !hasUploaderPw
-            val sheet = ShareState.Sheet(
-                config,
-                r.options,
-                notice ?: if (missing) bv.getString(R.string.uploader_password_missing) else null,
-                uploaderPasswordMissing = missing,
-            )
-            if (r.mustAsk || sheet.notice != null) _state.value = sheet else createFrom(sheet, null)
         }
+    }
+
+    private suspend fun loadIn(incoming: Incoming, notice: String?, previous: Options?) {
+        if (incoming.isEmpty) {
+            _state.value = ShareState.Failed(bv.getString(R.string.nothing_shared), unreadable = true)
+            return
+        }
+        val prefs = bv.settings.prefs.first()
+        val url = prefs.instanceUrl
+        if (url == null) {
+            _state.value = ShareState.NeedsSettings
+            return
+        }
+        val base = allowedBaseUrl(url, prefs.allowHttp)
+        if (base == null) {
+            _state.value = ShareState.Failed(null, badAddress = true)
+            return
+        }
+        _state.value = ShareState.Loading(prefs.cachedConfig)
+        val config = try {
+            bv.api(base).config()
+        } catch (e: ApiError) {
+            _state.value = ShareState.Failed(e.message)
+            return
+        }
+        bv.settings.update { it.copy(cachedConfig = config) }
+        val hasUploaderPw = withContext(Dispatchers.IO) { bv.secrets.uploaderPassword() != null }
+        val hasFiles = incoming.files.isNotEmpty()
+        val r = if (previous != null) {
+            revalidate(previous, config, hasFiles)
+        } else {
+            resolve(prefs, config, hasFiles, hasUploaderPw, restored)
+        }
+        val missing = config.uploaderPasswordRequired && !hasUploaderPw
+        val sheet = ShareState.Sheet(
+            config,
+            r.options,
+            notice ?: r.notice ?: if (missing) bv.getString(R.string.uploader_password_missing) else null,
+            uploaderPasswordMissing = missing,
+        )
+        if (r.mustAsk || sheet.notice != null) _state.value = sheet else createFrom(sheet, null)
     }
 
     /** Create from the sheet. Takes ownership of `password`: it is wiped whatever happens. */
@@ -188,12 +208,16 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiError.Invalid) {
-                // The server refused an option: its config may have changed. Ask again.
-                load(notice = e.serverMessage)
+                // The server refused an option: its config may have changed. Ask again, keeping
+                // the choices it still offers.
+                load(notice = e.serverMessage, previous = sheet.options)
             } catch (e: LimitError) {
                 _state.value = sheet.copy(notice = e.message)
             } catch (e: ApiError) {
                 _state.value = ShareState.Failed(e.message, back = sheet)
+            } catch (e: Exception) {
+                // Anything unforeseen, e.g. a password Bvc cannot encode: a sentence, never a crash.
+                _state.value = ShareState.Failed(ApiError.Server.message, back = sheet)
             }
         }
         // Covers a job cancelled before its body ran; CreatePaste wipes it too.
@@ -224,9 +248,14 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Cancels a running create and returns to the sheet. */
     fun cancel() {
+        stop()
+        lastSheet?.let { _state.value = it }
+    }
+
+    /** Stops any running work without changing what is shown: the screen is about to close. */
+    fun stop() {
         job?.cancel()
         job = null
-        lastSheet?.let { _state.value = it }
     }
 
     /** From Failed: back to the sheet, or fetch the config again. */

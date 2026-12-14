@@ -75,3 +75,6 @@ class SecretStore internal constructor(
         const val KEY = "uploader_password"
     }
 }
+
+/** True when every character is printable ASCII (0x20–0x7E), all an HTTP header value may carry. */
+fun isPlainAscii(s: CharSequence): Boolean = s.all { it in '\u0020'..'\u007e' }

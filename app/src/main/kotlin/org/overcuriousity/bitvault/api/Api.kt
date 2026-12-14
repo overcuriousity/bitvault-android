@@ -90,7 +90,8 @@ class Api(
         password: CharArray,
         progress: (Progress) -> Unit,
     ): Created {
-        val steps = 1 + files.size
+        // One key derivation for the content, one for the verifier, one per file.
+        val steps = 2 + files.size
         val container = withContext(Dispatchers.IO) {
             progress(Progress.Deriving(1, steps))
             val envelope = buildJsonObject {
@@ -100,7 +101,10 @@ class Api(
             Bvc.seal(password, envelope.toByteArray(Charsets.UTF_8))
         }
         val salt = ByteArray(16).also(random::nextBytes)
-        val verifier = withContext(Dispatchers.IO) { Bvc.verifier(password, salt) }
+        val verifier = withContext(Dispatchers.IO) {
+            progress(Progress.Deriving(2, steps))
+            Bvc.verifier(password, salt)
+        }
 
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("privacy", "secret")
@@ -110,7 +114,7 @@ class Api(
             .addFormDataPart("verifier_salt", hex(salt))
             .addFormDataPart("verifier", hex(verifier))
         files.forEachIndexed { i, f ->
-            form.addFormDataPart("file", "", SealedBody(f, password) { progress(Progress.Deriving(i + 2, steps)) })
+            form.addFormDataPart("file", "", SealedBody(f, password) { progress(Progress.Deriving(i + 3, steps)) })
         }
         val body = form.build()
         return post(CountingBody(body) { sent -> progress(Progress.Uploading(sent, body.contentLength())) })
@@ -174,11 +178,22 @@ class Api(
         else -> ApiError.Server
     }
 
-    /** Runs the call, cancelling it when the coroutine is cancelled; returns status and body text. */
+    /**
+     * Runs the call, cancelling it when the coroutine is cancelled; returns status and body text.
+     * The uploader password is read off the caller's thread (the Keystore can be slow); one that
+     * cannot be a header value (OkHttp allows printable ASCII only) is reported, never sent.
+     */
     private suspend fun call(request: Request): Pair<Int, String> {
-        val builder = request.newBuilder()
-        uploaderPassword()?.takeIf { it.isNotEmpty() }?.let { builder.header("X-Uploader-Password", it) }
-        val call = client.newCall(builder.build())
+        val withPassword = withContext(Dispatchers.IO) {
+            val builder = request.newBuilder()
+            try {
+                uploaderPassword()?.takeIf { it.isNotEmpty() }?.let { builder.header("X-Uploader-Password", it) }
+            } catch (e: IllegalArgumentException) {
+                throw ApiError.UploaderPassword
+            }
+            builder.build()
+        }
+        val call = client.newCall(withPassword)
         try {
             return suspendCancellableCoroutine { cont ->
                 cont.invokeOnCancellation { call.cancel() }

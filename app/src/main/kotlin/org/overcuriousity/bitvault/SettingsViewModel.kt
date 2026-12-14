@@ -3,6 +3,7 @@ package org.overcuriousity.bitvault
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ import org.overcuriousity.bitvault.api.ApiError
 import org.overcuriousity.bitvault.api.ServerConfig
 import org.overcuriousity.bitvault.settings.Prefs
 import org.overcuriousity.bitvault.settings.allowedBaseUrl
+import org.overcuriousity.bitvault.settings.isPlainAscii
 import org.overcuriousity.bitvault.ui.burnValue
 
 sealed interface Check {
@@ -43,6 +45,8 @@ data class SettingsUi(
     val syntax: String? = null,
     val autoApply: Boolean = Prefs.DEFAULT_AUTO_APPLY,
     val saved: Boolean = false,
+    /** The typed uploader password was refused: it is not plain ASCII. */
+    val uploaderPasswordInvalid: Boolean = false,
 ) {
     val config: ServerConfig? get() = (check as? Check.Ok)?.takeIf { it.url == url.trim() && it.allowHttp == allowHttp }?.config
     val canSave: Boolean get() = config != null && burnValue(burn) != null
@@ -100,8 +104,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             val result = try {
                 val c = bv.apiWithoutUploaderPassword(base).config()
                 Check.Ok(c, url, s.allowHttp)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: ApiError) {
                 Check.Failed(e.message)
+            } catch (e: Exception) {
+                Check.Failed(ApiError.Server.message)
             }
             _ui.update { cur ->
                 if (cur.url.trim() != url || cur.allowHttp != s.allowHttp) {
@@ -127,11 +135,17 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Saves everything. `newUploaderPassword` is the field's text, or null to keep the saved one;
      * a saved password is dropped when the address changes, so it never goes to another server.
+     * Returns false, saving nothing, when the password is refused: it must be a header value,
+     * so printable ASCII only.
      */
-    fun save(newUploaderPassword: String?, onSaved: () -> Unit) {
+    fun save(newUploaderPassword: String?, onSaved: () -> Unit): Boolean {
         val s = _ui.value
-        val config = s.config ?: return
-        val burn = burnValue(s.burn) ?: return
+        if (newUploaderPassword != null && !isPlainAscii(newUploaderPassword)) {
+            _ui.update { it.copy(uploaderPasswordInvalid = true, saved = false) }
+            return false
+        }
+        val config = s.config ?: return false
+        val burn = burnValue(s.burn) ?: return false
         val url = s.url.trim().trimEnd('/')
         viewModelScope.launch {
             val old = bv.settings.prefs.first().instanceUrl
@@ -155,8 +169,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             val hasPw = withContext(Dispatchers.IO) { bv.secrets.uploaderPassword() != null }
-            _ui.update { it.copy(saved = true, forgetUploaderPassword = false, hasUploaderPassword = hasPw) }
+            _ui.update {
+                it.copy(saved = true, forgetUploaderPassword = false, hasUploaderPassword = hasPw, uploaderPasswordInvalid = false)
+            }
             onSaved()
         }
+        return true
     }
 }

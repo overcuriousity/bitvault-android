@@ -5,14 +5,21 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.overcuriousity.bitvault.api.Options
 import org.overcuriousity.bitvault.api.ServerConfig
 import org.overcuriousity.bitvault.api.SyntaxChoice
 import org.overcuriousity.bitvault.settings.Prefs
 
 class ResolveTest {
-    private fun config(uploaderPassword: Boolean = false, editable: Boolean = true) = ServerConfig(
+    private val allLevels = listOf("public", "unlisted", "readonly", "private", "secret")
+
+    private fun config(
+        uploaderPassword: Boolean = false,
+        editable: Boolean = true,
+        privacyLevels: List<String> = allLevels,
+    ) = ServerConfig(
         title = "t", version = "1",
-        privacyLevels = listOf("public", "unlisted", "readonly", "private", "secret"),
+        privacyLevels = privacyLevels,
         defaultPrivacy = "unlisted",
         expiryChoices = listOf("1h", "1d", "1w"),
         defaultExpiry = "1d",
@@ -95,5 +102,68 @@ class ResolveTest {
     fun auto_apply_is_off_by_default() {
         assertFalse(Prefs.DEFAULT.autoApply)
         assertTrue(resolve(Prefs.DEFAULT, config(), false).mustAsk)
+    }
+
+    @Test
+    fun stale_secret_default_with_auto_apply_asks_with_the_fallback() {
+        val noSecret = config(privacyLevels = listOf("public", "unlisted", "private"))
+        val r = resolve(prefs(privacy = "secret"), noSecret, false)
+        assertTrue(r.mustAsk)
+        assertEquals("unlisted", r.options.privacy)
+        assertEquals(STALE_PRIVACY, r.notice)
+    }
+
+    @Test
+    fun stale_expiry_default_with_auto_apply_asks() {
+        val r = resolve(prefs(privacy = "unlisted", expiry = "9y"), config(), false)
+        assertTrue(r.mustAsk)
+        assertEquals("1d", r.options.expiry)
+        assertEquals(STALE_EXPIRY, r.notice)
+    }
+
+    @Test
+    fun offered_defaults_carry_no_notice() {
+        val r = resolve(prefs(privacy = "unlisted", expiry = "1w"), config(), false)
+        assertFalse(r.mustAsk)
+        assertNull(r.notice)
+        assertNull(resolve(prefs(), config(), false).notice)
+    }
+
+    private fun previous(privacy: String, expiry: String = "1w") = Options(privacy, expiry, 2, null, null)
+
+    @Test
+    fun revalidate_keeps_a_secret_still_offered() {
+        val r = revalidate(previous("secret"), config(), false)
+        assertEquals(previous("secret"), r.options)
+        assertFalse(r.mustAsk)
+        assertNull(r.notice)
+    }
+
+    @Test
+    fun revalidate_falls_back_and_asks_when_secret_is_gone() {
+        val noSecret = config(privacyLevels = listOf("public", "unlisted"))
+        val r = revalidate(previous("secret"), noSecret, false)
+        assertEquals("unlisted", r.options.privacy)
+        assertEquals("1w", r.options.expiry)
+        assertEquals(2, r.options.burnAfterReads)
+        assertTrue(r.mustAsk)
+        assertEquals(STALE_PRIVACY, r.notice)
+    }
+
+    @Test
+    fun revalidate_drops_choices_the_server_no_longer_takes() {
+        val prev = Options("public", "9y", 1, true, "cobol")
+        val r = revalidate(prev, config(editable = false), false)
+        assertEquals(Options("public", "1d", 1, null, null), r.options)
+        assertTrue(r.mustAsk)
+        assertEquals(STALE_EXPIRY, r.notice)
+        assertEquals("rust", revalidate(prev.copy(syntax = "rust"), config(), false).options.syntax)
+        assertNull(revalidate(prev.copy(syntax = "rust"), config(), hasFiles = true).options.syntax)
+    }
+
+    @Test
+    fun stale_notice_copy() {
+        assertEquals("Your default privacy is no longer offered by this server. Choose again.", STALE_PRIVACY)
+        assertEquals("Your default expiry is no longer offered by this server. Choose again.", STALE_EXPIRY)
     }
 }

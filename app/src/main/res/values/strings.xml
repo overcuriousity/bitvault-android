@@ -19,6 +19,7 @@
     <string name="uploader_password">Uploader password</string>
     <string name="uploader_password_note">This server asks for a password to create pastes.</string>
     <string name="uploader_password_saved">A password is saved. Type a new one to replace it.</string>
+    <string name="uploader_password_ascii">The uploader password can only use plain ASCII characters.</string>
     <string name="uploader_password_forget">Forget saved password</string>
     <string name="defaults">Defaults</string>
     <string name="auto_apply">Apply defaults without asking</string>
