@@ -1,12 +1,12 @@
 package org.overcuriousity.bitvault
 
 import android.app.Application
-import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import org.overcuriousity.bitvault.api.Api
 import org.overcuriousity.bitvault.settings.SecretStore
 import org.overcuriousity.bitvault.settings.Settings
+import java.util.concurrent.TimeUnit
 
 /** Holds the app's single settings store, secret store and HTTP client. */
 class App : Application() {

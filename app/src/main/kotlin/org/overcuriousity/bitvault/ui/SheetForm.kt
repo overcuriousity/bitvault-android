@@ -33,8 +33,7 @@ data class SheetForm(
     }
 
     /** Create is allowed with valid options and, for Private and Secret, a password. */
-    fun canCreate(config: ServerConfig, hasFiles: Boolean, passwordLength: Int) =
-        options(config, hasFiles) != null && (!needsPassword || passwordLength > 0)
+    fun canCreate(config: ServerConfig, hasFiles: Boolean, passwordLength: Int) = options(config, hasFiles) != null && (!needsPassword || passwordLength > 0)
 
     companion object {
         fun of(o: Options) = SheetForm(o.privacy, o.expiry, o.burnAfterReads.toString(), o.editable, o.syntax)

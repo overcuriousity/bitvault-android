@@ -49,8 +49,11 @@ fun SharedPreview(incoming: Incoming) {
             if (incoming.files.isNotEmpty()) {
                 val ctx = LocalContext.current
                 val sizes = incoming.files.map { it.size }
-                val total = if (sizes.any { it == null }) stringResource(R.string.size_unknown)
-                else Formatter.formatShortFileSize(ctx, sizes.sumOf { it ?: 0L })
+                val total = if (sizes.any { it == null }) {
+                    stringResource(R.string.size_unknown)
+                } else {
+                    Formatter.formatShortFileSize(ctx, sizes.sumOf { it ?: 0L })
+                }
                 Text(
                     pluralStringResource(R.plurals.shared_files, incoming.files.size, incoming.files.size, total),
                     style = MaterialTheme.typography.labelMedium,
@@ -116,7 +119,12 @@ fun OptionsSheet(
                     val options = form.options(config, hasFiles) ?: return@Button
                     // Only Private and Secret send a password; otherwise drop what was typed.
                     val chars = password.takeChars()
-                    if (form.needsPassword) onCreate(options, chars) else { chars.fill('\u0000'); onCreate(options, null) }
+                    if (form.needsPassword) {
+                        onCreate(options, chars)
+                    } else {
+                        chars.fill('\u0000')
+                        onCreate(options, null)
+                    }
                 },
                 enabled = !state.uploaderPasswordMissing && form.canCreate(config, hasFiles, password.text.length),
             ) { Text(stringResource(R.string.create)) }
@@ -155,8 +163,11 @@ fun WorkingSheet(state: ShareState.Working, onCancel: () -> Unit) {
         }
         Text(label, style = MaterialTheme.typography.bodyLarge)
         val pct = (p as? Progress.Uploading)?.let { ShareViewModel.percent(it) } ?: -1
-        if (pct >= 0) LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth())
-        else LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (pct >= 0) {
+            LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth())
+        } else {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
         }

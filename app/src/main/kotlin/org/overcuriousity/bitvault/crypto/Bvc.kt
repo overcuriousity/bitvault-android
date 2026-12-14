@@ -41,6 +41,7 @@ class UnsupportedFormat : BvcException("This paste was saved in a format this ap
  */
 object Bvc {
     const val ITERATIONS = 600_000
+
     /** bitvault's ceiling, so a crafted header cannot make this phone spin for minutes. */
     const val MAX_ITERATIONS = 6_000_000
     const val CHUNK_LEN = 65_536
@@ -198,8 +199,7 @@ object Bvc {
         return mac.doFinal(VERIFIER_CONTEXT)
     }
 
-    private fun nonce(prefix: ByteArray, counter: Int, last: Boolean): ByteArray =
-        ByteBuffer.allocate(12).put(prefix).putInt(counter).put(if (last) 1 else 0).array()
+    private fun nonce(prefix: ByteArray, counter: Int, last: Boolean): ByteArray = ByteBuffer.allocate(12).put(prefix).putInt(counter).put(if (last) 1 else 0).array()
 
     /** Reads until `buf` is full or the stream ends; returns the bytes read. */
     private fun readFully(input: InputStream, buf: ByteArray): Int {

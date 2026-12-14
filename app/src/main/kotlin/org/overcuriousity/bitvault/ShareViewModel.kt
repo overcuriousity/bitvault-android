@@ -21,17 +21,19 @@ import org.overcuriousity.bitvault.api.ServerConfig
 import org.overcuriousity.bitvault.settings.allowedBaseUrl
 import org.overcuriousity.bitvault.share.CreatePaste
 import org.overcuriousity.bitvault.share.Incoming
+import org.overcuriousity.bitvault.share.LimitError
 import org.overcuriousity.bitvault.share.UnreadableShare
 import org.overcuriousity.bitvault.share.incomingFrom
 import org.overcuriousity.bitvault.share.isEmpty
-import org.overcuriousity.bitvault.share.LimitError
 import org.overcuriousity.bitvault.share.resolve
 
 sealed interface ShareState {
     /** Fetching the config; `cached` (the last fetched one) only helps render, never to create. */
     data class Loading(val cached: ServerConfig?) : ShareState
+
     /** No instance saved yet, or the user asked for settings: the share waits in this ViewModel. */
     data object NeedsSettings : ShareState
+
     /**
      * The options sheet. `notice` is a sentence to show above Create, e.g. the server's refusal.
      * `uploaderPasswordMissing`: the server needs one and none is saved; Create waits for Settings.
@@ -42,9 +44,11 @@ sealed interface ShareState {
         val notice: String? = null,
         val uploaderPasswordMissing: Boolean = false,
     ) : ShareState
+
     /** Creating; `progress` is null until the first callback. */
     data class Working(val progress: Progress?) : ShareState
     data class Result(val created: Created) : ShareState
+
     /**
      * One sentence and a way forward. `back` returns to the sheet as it was; null means the
      * config fetch failed and "Try again" fetches it again. `badAddress` shows the address rule.
@@ -69,9 +73,11 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
 
     private var incoming: Incoming? = null
     private var started = false
+
     /** The activity was recreated (process death): never create without a tap. */
     private var restored = false
     private var job: Job? = null
+
     /** The sheet a running create came from, for Cancel and Back. */
     private var lastSheet: ShareState.Sheet? = null
 
@@ -144,7 +150,8 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
             val r = resolve(prefs, config, incoming.files.isNotEmpty(), hasUploaderPw, restored)
             val missing = config.uploaderPasswordRequired && !hasUploaderPw
             val sheet = ShareState.Sheet(
-                config, r.options,
+                config,
+                r.options,
                 notice ?: if (missing) bv.getString(R.string.uploader_password_missing) else null,
                 uploaderPasswordMissing = missing,
             )
@@ -203,9 +210,15 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { cur ->
             if (cur !is ShareState.Working) return@update cur
             val prev = cur.progress
-            if (p is Progress.Uploading && prev is Progress.Uploading && p.total > 0 &&
+            if (p is Progress.Uploading &&
+                prev is Progress.Uploading &&
+                p.total > 0 &&
                 percent(prev) == percent(p)
-            ) cur else ShareState.Working(p)
+            ) {
+                cur
+            } else {
+                ShareState.Working(p)
+            }
         }
     }
 
@@ -223,7 +236,6 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
-        fun percent(p: Progress.Uploading): Int =
-            if (p.total <= 0) -1 else (p.sent * 100 / p.total).toInt().coerceIn(0, 100)
+        fun percent(p: Progress.Uploading): Int = if (p.total <= 0) -1 else (p.sent * 100 / p.total).toInt().coerceIn(0, 100)
     }
 }

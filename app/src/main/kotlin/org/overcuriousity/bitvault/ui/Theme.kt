@@ -135,6 +135,7 @@ private val darkColors = with(Dark) {
 /** Warning and muted text have no Material role; screens read them from here. */
 object BvColors {
     @Composable fun warning() = if (isSystemInDarkTheme()) Dark.warning else Light.warning
+
     @Composable fun muted() = if (isSystemInDarkTheme()) Dark.fgMuted else Light.fgMuted
 }
 

@@ -92,7 +92,10 @@ fun ChoiceField(
         )
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             choices.forEach { (v, l) ->
-                DropdownMenuItem(text = { Text(l) }, onClick = { onChange(v); open = false })
+                DropdownMenuItem(text = { Text(l) }, onClick = {
+                    onChange(v)
+                    open = false
+                })
             }
         }
     }
@@ -101,16 +104,22 @@ fun ChoiceField(
 @Composable
 fun PrivacyField(config: ServerConfig, value: String, onChange: (String) -> Unit, enabled: Boolean = true) {
     ChoiceField(
-        stringResource(R.string.privacy), value,
-        config.privacyLevels.map { it to privacyLabel(it) }, onChange, enabled,
+        stringResource(R.string.privacy),
+        value,
+        config.privacyLevels.map { it to privacyLabel(it) },
+        onChange,
+        enabled,
     )
 }
 
 @Composable
 fun ExpiryField(config: ServerConfig, value: String, onChange: (String) -> Unit, enabled: Boolean = true) {
     ChoiceField(
-        stringResource(R.string.expiry), value,
-        config.expiryChoices.map { it to expiryLabel(it) }, onChange, enabled,
+        stringResource(R.string.expiry),
+        value,
+        config.expiryChoices.map { it to expiryLabel(it) },
+        onChange,
+        enabled,
     )
 }
 
@@ -119,9 +128,11 @@ fun ExpiryField(config: ServerConfig, value: String, onChange: (String) -> Unit,
 fun SyntaxField(config: ServerConfig, value: String?, onChange: (String?) -> Unit, enabled: Boolean = true) {
     val auto = stringResource(R.string.syntax_auto)
     ChoiceField(
-        stringResource(R.string.syntax), value ?: "",
+        stringResource(R.string.syntax),
+        value ?: "",
         listOf("" to auto) + config.syntaxChoices.map { it.value to it.label },
-        { onChange(it.ifEmpty { null }) }, enabled,
+        { onChange(it.ifEmpty { null }) },
+        enabled,
     )
 }
 

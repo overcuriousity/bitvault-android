@@ -88,7 +88,8 @@ class Settings(context: Context) {
 }
 
 private fun <T> androidx.datastore.preferences.core.MutablePreferences.put(
-    key: Preferences.Key<T>, value: T?,
+    key: Preferences.Key<T>,
+    value: T?,
 ) {
     if (value == null) remove(key) else this[key] = value
 }

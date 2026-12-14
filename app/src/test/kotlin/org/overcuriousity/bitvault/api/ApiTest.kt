@@ -1,8 +1,5 @@
 package org.overcuriousity.bitvault.api
 
-import java.io.ByteArrayInputStream
-import java.io.IOException
-import javax.net.ssl.SSLHandshakeException
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -18,6 +15,9 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.overcuriousity.bitvault.crypto.Bvc
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import javax.net.ssl.SSLHandshakeException
 
 class ApiTest {
     private lateinit var server: MockWebServer
@@ -64,8 +64,7 @@ class ApiTest {
         }
     }
 
-    private fun error(status: Int, code: String, message: String) =
-        MockResponse.Builder().code(status).body("""{"error":{"code":"$code","message":"$message"}}""").build()
+    private fun error(status: Int, code: String, message: String) = MockResponse.Builder().code(status).body("""{"error":{"code":"$code","message":"$message"}}""").build()
 
     private fun failure(block: suspend () -> Unit): ApiError {
         try {
@@ -102,7 +101,8 @@ class ApiTest {
         assertTrue(r.headers["Content-Type"]!!.startsWith("application/json"))
         val body = r.body!!.utf8()
         assertEquals(
-            """{"content":"hello","privacy":"unlisted","expiry":"1hour","burn_after_reads":0}""", body,
+            """{"content":"hello","privacy":"unlisted","expiry":"1hour","burn_after_reads":0}""",
+            body,
         )
 
         server.enqueue(MockResponse.Builder().body(createdJson).build())
@@ -228,8 +228,7 @@ class ApiTest {
     }
 
     @Test fun ssl_transport_failure_is_unreachable_and_cert_failure_is_certificate() {
-        fun apiThrowing(e: IOException) =
-            Api(server.url("/"), { null }, OkHttpClient.Builder().addInterceptor { throw e }.build())
+        fun apiThrowing(e: IOException) = Api(server.url("/"), { null }, OkHttpClient.Builder().addInterceptor { throw e }.build())
         assertEquals(ApiError.Unreachable, failure { apiThrowing(javax.net.ssl.SSLException("Connection reset")).config() })
         val cert = SSLHandshakeException("x").also {
             it.initCause(java.security.cert.CertPathValidatorException("untrusted"))

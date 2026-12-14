@@ -1,20 +1,10 @@
 package org.overcuriousity.bitvault.api
 
-import java.io.IOException
-import java.io.InputStream
-import java.security.SecureRandom
-import java.security.cert.CertPathValidatorException
-import java.security.cert.CertificateException
-import javax.net.ssl.SSLException
-import javax.net.ssl.SSLPeerUnverifiedException
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -30,12 +20,21 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.Buffer
 import okio.BufferedSink
 import okio.ForwardingSink
-import okio.Buffer
 import okio.buffer
 import okio.source
 import org.overcuriousity.bitvault.crypto.Bvc
+import java.io.IOException
+import java.io.InputStream
+import java.security.SecureRandom
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class Options(
     val privacy: String,
@@ -152,15 +151,13 @@ class Api(
         return decode(text)
     }
 
-    private inline fun <reified T> decode(text: String): T =
-        try {
-            json.decodeFromString(text)
-        } catch (e: Exception) {
-            throw ApiError.Server
-        }
+    private inline fun <reified T> decode(text: String): T = try {
+        json.decodeFromString(text)
+    } catch (e: Exception) {
+        throw ApiError.Server
+    }
 
-    private fun url(vararg segments: String): HttpUrl =
-        baseUrl.newBuilder().addPathSegments("api/v1/" + segments.joinToString("/")).build()
+    private fun url(vararg segments: String): HttpUrl = baseUrl.newBuilder().addPathSegments("api/v1/" + segments.joinToString("/")).build()
 
     private fun errorFor(code: Int, body: String): ApiError = when (code) {
         403 -> ApiError.UploaderPassword
@@ -226,14 +223,13 @@ class Api(
 
     /** Turns every failure of the file's own stream into [FileUnreadableException]. */
     private class GuardedStream(private val inner: InputStream) : InputStream() {
-        private inline fun <T> guard(block: () -> T): T =
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                throw FileUnreadableException(e)
-            }
+        private inline fun <T> guard(block: () -> T): T = try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            throw FileUnreadableException(e)
+        }
 
         override fun read(): Int = guard { inner.read() }
         override fun read(b: ByteArray, off: Int, len: Int): Int = guard { inner.read(b, off, len) }
@@ -241,8 +237,7 @@ class Api(
     }
 
     private companion object {
-    fun openGuarded(file: SharedFile): InputStream =
-        try {
+        fun openGuarded(file: SharedFile): InputStream = try {
             GuardedStream(file.open())
         } catch (e: CancellationException) {
             throw e

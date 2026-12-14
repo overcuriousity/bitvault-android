@@ -20,8 +20,10 @@ import org.overcuriousity.bitvault.ui.burnValue
 sealed interface Check {
     data object Idle : Check
     data object Checking : Check
+
     /** `url` and `allowHttp` as checked; an edit of either makes the check stale. */
     data class Ok(val config: ServerConfig, val url: String, val allowHttp: Boolean) : Check
+
     /** A string resource for the address rule, or the API error's sentence. */
     data class Failed(val message: String?, val badAddress: Boolean = false) : Check
 }
@@ -102,8 +104,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 Check.Failed(e.message)
             }
             _ui.update { cur ->
-                if (cur.url.trim() != url || cur.allowHttp != s.allowHttp) cur.copy(check = Check.Idle)
-                else withDefaults(cur.copy(check = result))
+                if (cur.url.trim() != url || cur.allowHttp != s.allowHttp) {
+                    cur.copy(check = Check.Idle)
+                } else {
+                    withDefaults(cur.copy(check = result))
+                }
             }
         }
     }

@@ -26,5 +26,4 @@ fun qrPixels(text: String, sizePx: Int): IntArray {
 }
 
 /** [qrPixels] as a bitmap for Compose. */
-fun qrBitmap(text: String, sizePx: Int): ImageBitmap =
-    Bitmap.createBitmap(qrPixels(text, sizePx), sizePx, sizePx, Bitmap.Config.ARGB_8888).asImageBitmap()
+fun qrBitmap(text: String, sizePx: Int): ImageBitmap = Bitmap.createBitmap(qrPixels(text, sizePx), sizePx, sizePx, Bitmap.Config.ARGB_8888).asImageBitmap()

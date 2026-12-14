@@ -63,10 +63,15 @@ class SecretStore internal constructor(
 
     fun setUploaderPassword(v: String?) {
         val e = prefs.edit()
-        if (v.isNullOrEmpty()) e.remove(KEY)
-        else e.putString(KEY, Base64.encodeToString(sealer.seal(v.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP))
+        if (v.isNullOrEmpty()) {
+            e.remove(KEY)
+        } else {
+            e.putString(KEY, Base64.encodeToString(sealer.seal(v.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP))
+        }
         e.apply()
     }
 
-    private companion object { const val KEY = "uploader_password" }
+    private companion object {
+        const val KEY = "uploader_password"
+    }
 }

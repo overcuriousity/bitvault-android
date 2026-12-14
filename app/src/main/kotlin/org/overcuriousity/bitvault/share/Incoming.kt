@@ -5,16 +5,15 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import org.overcuriousity.bitvault.api.SharedFile
 import java.io.FileNotFoundException
 import java.io.InputStream
-import org.overcuriousity.bitvault.api.SharedFile
 
 /** What the user shared: text, files, or both. */
 data class Incoming(val text: String?, val files: List<SharedFile>)
 
 /** Pure part of intake: a missing name becomes "file", a missing or negative size becomes null. */
-fun sharedFile(displayName: String?, size: Long?, open: () -> InputStream): SharedFile =
-    SharedFile(displayName?.takeIf { it.isNotBlank() } ?: "file", size?.takeIf { it >= 0 }, open)
+fun sharedFile(displayName: String?, size: Long?, open: () -> InputStream): SharedFile = SharedFile(displayName?.takeIf { it.isNotBlank() } ?: "file", size?.takeIf { it >= 0 }, open)
 
 /**
  * Only `content:` URIs may be opened. A `file:` URI would be read with this app's own permissions,
@@ -33,8 +32,7 @@ fun <T> keepShareable(items: List<T>, scheme: (T) -> String?): Pair<List<T>, Int
  * Whether a share is unreadable: something was dropped or failed to parse and nothing usable is
  * left. A share that never carried anything is not this case (see [Incoming.isEmpty]).
  */
-fun unreadable(text: String?, keptFiles: Int, dropped: Int): Boolean =
-    dropped > 0 && text.isNullOrEmpty() && keptFiles == 0
+fun unreadable(text: String?, keptFiles: Int, dropped: Int): Boolean = dropped > 0 && text.isNullOrEmpty() && keptFiles == 0
 
 val Incoming.isEmpty: Boolean get() = text.isNullOrEmpty() && files.isEmpty()
 
@@ -66,14 +64,22 @@ fun incomingFrom(intent: Intent, resolver: ContentResolver): Incoming {
     return Incoming(text, kept.map { fileFor(it, resolver) })
 }
 
-private fun streamExtra(intent: Intent): Uri? =
-    if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-    else @Suppress("DEPRECATION") intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+private fun streamExtra(intent: Intent): Uri? = if (Build.VERSION.SDK_INT >= 33) {
+    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+} else {
+    @Suppress("DEPRECATION")
+    intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+}
 
-private fun streamListExtra(intent: Intent): List<Uri> =
-    (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
-    else @Suppress("DEPRECATION") intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM))
-        .orEmpty()
+private fun streamListExtra(intent: Intent): List<Uri> = (
+    if (Build.VERSION.SDK_INT >= 33) {
+        intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+    } else {
+        @Suppress("DEPRECATION")
+        intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+    }
+    )
+    .orEmpty()
 
 private fun fileFor(uri: Uri, resolver: ContentResolver): SharedFile {
     var name: String? = null

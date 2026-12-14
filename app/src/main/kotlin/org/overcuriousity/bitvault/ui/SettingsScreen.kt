@@ -98,7 +98,9 @@ fun SettingsScreen(
         if (config.editable) SwitchRow(stringResource(R.string.editable), s.editable ?: true, vm::setEditable)
         SyntaxField(config, s.syntax, vm::setSyntax)
         SwitchRow(
-            stringResource(R.string.auto_apply), s.autoApply, vm::setAutoApply,
+            stringResource(R.string.auto_apply),
+            s.autoApply,
+            vm::setAutoApply,
             stringResource(R.string.auto_apply_note),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -123,11 +125,15 @@ private fun CheckStatus(check: Check, stale: Boolean, modifier: Modifier) {
         check is Check.Checking -> Text(stringResource(R.string.checking), style = small, modifier = modifier)
         check is Check.Ok -> Text(
             stringResource(R.string.check_ok, check.config.title, check.config.version),
-            style = small, modifier = modifier, color = MaterialTheme.colorScheme.tertiary,
+            style = small,
+            modifier = modifier,
+            color = MaterialTheme.colorScheme.tertiary,
         )
         check is Check.Failed -> Text(
             if (check.badAddress) stringResource(R.string.bad_address) else check.message.orEmpty(),
-            style = small, modifier = modifier, color = MaterialTheme.colorScheme.error,
+            style = small,
+            modifier = modifier,
+            color = MaterialTheme.colorScheme.error,
         )
         else -> {}
     }

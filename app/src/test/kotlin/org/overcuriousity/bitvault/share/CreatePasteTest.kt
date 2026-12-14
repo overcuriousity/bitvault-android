@@ -1,8 +1,5 @@
 package org.overcuriousity.bitvault.share
 
-import java.io.ByteArrayInputStream
-import java.io.IOException
-import java.io.InputStream
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -18,6 +15,9 @@ import org.overcuriousity.bitvault.api.ApiError
 import org.overcuriousity.bitvault.api.Options
 import org.overcuriousity.bitvault.api.ServerConfig
 import org.overcuriousity.bitvault.api.SharedFile
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
 
 class CreatePasteTest {
     private lateinit var server: MockWebServer
@@ -39,16 +39,15 @@ class CreatePasteTest {
     )
 
     private fun opts(privacy: String = "unlisted") = Options(privacy, "1hour", 0, null, null)
-    private fun file(size: Long?, open: () -> InputStream = { ByteArrayInputStream(ByteArray(0)) }) =
-        SharedFile("f.bin", size, open)
+    private fun file(size: Long?, open: () -> InputStream = { ByteArrayInputStream(ByteArray(0)) }) = SharedFile("f.bin", size, open)
 
-    private fun limitError(block: suspend () -> Unit): LimitError =
-        try {
-            runBlocking { block() }
-            fail("expected LimitError"); throw AssertionError()
-        } catch (e: LimitError) {
-            e
-        }
+    private fun limitError(block: suspend () -> Unit): LimitError = try {
+        runBlocking { block() }
+        fail("expected LimitError")
+        throw AssertionError()
+    } catch (e: LimitError) {
+        e
+    }
 
     @Test fun limits_are_checked_before_upload() {
         val mb = 1L shl 20
@@ -74,7 +73,11 @@ class CreatePasteTest {
 
     @Test fun unreadable_uri_fails_cleanly() {
         server.enqueue(MockResponse.Builder().code(201).body(createdJson).build())
-        val bad = file(100) { object : InputStream() { override fun read(): Int = throw IOException("gone") } }
+        val bad = file(100) {
+            object : InputStream() {
+                override fun read(): Int = throw IOException("gone")
+            }
+        }
         try {
             runBlocking { create(Incoming(null, listOf(bad)), config(), opts(), null) {} }
             fail("expected error")

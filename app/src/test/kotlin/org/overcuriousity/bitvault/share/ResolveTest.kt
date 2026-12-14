@@ -24,8 +24,12 @@ class ResolveTest {
     )
 
     private fun prefs(
-        autoApply: Boolean = true, privacy: String? = null, expiry: String? = null,
-        burn: Int? = null, editable: Boolean? = null, syntax: String? = null,
+        autoApply: Boolean = true,
+        privacy: String? = null,
+        expiry: String? = null,
+        burn: Int? = null,
+        editable: Boolean? = null,
+        syntax: String? = null,
     ) = Prefs(null, false, autoApply, privacy, expiry, burn, editable, syntax, null)
 
     @Test

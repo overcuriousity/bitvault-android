@@ -1,9 +1,5 @@
 package org.overcuriousity.bitvault.crypto
 
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.util.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -19,6 +15,10 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Base64
 
 class BvcTest {
     private fun fixture(name: String): JsonObject {
@@ -96,7 +96,12 @@ class BvcTest {
         assertThrows(WrongPassword::class.java) { Bvc.open(password, flipped) }
 
         // 1 000 iterations, below the floor: refused before any derivation.
-        val cheap = sealed.copyOf().also { it[6] = 0; it[7] = 0; it[8] = 0x03; it[9] = 0xe8.toByte() }
+        val cheap = sealed.copyOf().also {
+            it[6] = 0
+            it[7] = 0
+            it[8] = 0x03
+            it[9] = 0xe8.toByte()
+        }
         assertThrows(UnsupportedFormat::class.java) { Bvc.open(password, cheap) }
 
         val badMagic = sealed.copyOf().also { it[0] = 'X'.code.toByte() }
@@ -114,15 +119,20 @@ class BvcTest {
             put("password", password)
             put("verifier_salt_hex", salt.hex())
             put("verifier_hex", Bvc.verifier(password.toCharArray(), salt).hex())
-            put("cases", buildJsonArray {
-                for (size in listOf(0, 5, 65_536, 70_000)) {
-                    val plain = ByteArray(size) { (it * 131 + size).toByte() }
-                    add(buildJsonObject {
-                        put("container_b64", enc.encodeToString(Bvc.seal(password.toCharArray(), plain)))
-                        put("plain_b64", enc.encodeToString(plain))
-                    })
-                }
-            })
+            put(
+                "cases",
+                buildJsonArray {
+                    for (size in listOf(0, 5, 65_536, 70_000)) {
+                        val plain = ByteArray(size) { (it * 131 + size).toByte() }
+                        add(
+                            buildJsonObject {
+                                put("container_b64", enc.encodeToString(Bvc.seal(password.toCharArray(), plain)))
+                                put("plain_b64", enc.encodeToString(plain))
+                            },
+                        )
+                    }
+                },
+            )
         }
         val out = File("build/kotlin-alg2.json")
         out.writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), fixture) + "\n")
