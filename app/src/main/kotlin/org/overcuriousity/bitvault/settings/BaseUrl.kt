@@ -22,7 +22,7 @@ private fun isLocalHost(host: String): Boolean {
     if (host == "localhost" || host == "::1" || host.endsWith(".local")) return true
     val parts = host.split('.')
     if (parts.size != 4) return false
-    val n = parts.map { p -> p.toIntOrNull()?.takeIf { it in 0..255 && p.all(Char::isDigit) } ?: return false }
+    val n = parts.map { p -> p.toIntOrNull()?.takeIf { it in 0..255 && p == it.toString() } ?: return false }
     return when (n[0]) {
         127, 10 -> true
         172 -> n[1] in 16..31

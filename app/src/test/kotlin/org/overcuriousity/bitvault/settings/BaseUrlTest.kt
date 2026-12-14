@@ -31,6 +31,11 @@ class BaseUrlTest {
         no("http://10.0.0.1.example.com"); no("http://notlocal")
     }
 
+    @Test fun http_non_canonical_ipv4_refused() {
+        no("http://010.0.0.1"); no("http://0127.0.0.1"); no("http://192.168.01.1")
+        ok("http://10.0.0.1")
+    }
+
     @Test fun bad_input() {
         no("ftp://example.com"); no("example.com"); no(""); no("https://")
     }
