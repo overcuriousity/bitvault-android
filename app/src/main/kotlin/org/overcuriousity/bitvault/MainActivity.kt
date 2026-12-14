@@ -25,7 +25,8 @@ import org.overcuriousity.bitvault.ui.WorkingScreen
 /**
  * The launcher entry: the home box, with Settings as an in-app route. Creating goes through
  * [ShareActivity], started with the box's text. Nothing here is saved state: after process death
- * the app opens on the empty box.
+ * the app opens on the empty box. That promise is about this home screen: if Android kills the app
+ * while [ShareActivity] is open, its intent, with the text, is delivered again.
  */
 class MainActivity : ComponentActivity() {
     private val vm: HomeViewModel by viewModels()

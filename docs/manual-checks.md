@@ -45,6 +45,11 @@ on the web.
       press selects), Copy puts it on the clipboard, Share offers other apps (not BitVault).
 - [ ] A link paste (made with a URL as the content): the link shows; Open link opens the browser.
 - [ ] A paste with files: their names, and Open in browser opens the paste's page.
+- [ ] A paste with files and a read limit (e.g. 3): Open in browser shows "Opening the page counts
+      as another read." next to it. Opening the last read's files (burned): no Open in browser, only
+      "This was the last read. The paste is gone now."
+- [ ] Copy on a Private or Secret paste's text: the clipboard preview (Android 13+) hides it.
+- [ ] After a paste opens, Back shows an empty box.
 - [ ] Text that is no paste's address (e.g. `hello world`): the share sheet opens with it as its
       text; after Done or Close the box is empty.
 - [ ] Very long text in the box (paste 1 MB): no lookup request reaches the server (server log),

@@ -8,17 +8,16 @@ Opening pastes requires bitvault 2026.12.2 or later; creating works from 2026.12
 
 ### Added
 
-- The launcher opens a home screen with one text box. Typed text that is the address of a paste opens it: words with spaces or hyphens, any case, 4-letter prefixes, words run together, or a link to your instance. Text, links, file names, Private and Secret pastes (decrypted on the phone) are shown.
+- The launcher opens a home screen with one text box. Typed text that is the address of a paste opens it: words separated by spaces, any other whitespace or hyphens, in any case, as 4-letter prefixes, run together, or as a link to your instance. Text, links, file names, Private and Secret pastes (decrypted on the phone) are shown.
 - Anything else you type becomes a paste through the usual options.
+- Opening a paste's page in the browser is not offered for a burned paste, and warns that it counts as another read when the paste has a read limit.
 
-### Privacy
+### Security
 
 - Only text that could be an address is ever looked up, so content you are about to encrypt is not sent first.
 - Read passwords are never stored.
-
-### Fixed
-
-- Typed words are split on any Unicode whitespace, as the server does.
+- Text copied from a Private or Secret paste is marked sensitive for the clipboard.
+- The uploader password is sent only when creating a paste, not on config, lookup or read requests.
 
 ## [0.1.0]
 

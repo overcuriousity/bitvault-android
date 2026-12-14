@@ -3,7 +3,8 @@
 A share-target client for [bitvault](https://github.com/overcuriousity/bitvault), the self-hosted
 pastebin, file drop and URL shortener. Share text or files from any app to your own bitvault
 server; Secret pastes are sealed on the phone in bitvault's BVC format (alg 2), so the server
-never sees their contents or password.
+never sees their contents or password. The home box opens a paste when you type its three words
+(or paste its link) and creates a paste from anything else you type.
 
 No Google Play Services, no Firebase, no analytics, no crash reporter.
 

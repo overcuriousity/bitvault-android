@@ -36,6 +36,8 @@ import org.overcuriousity.bitvault.R
 import org.overcuriousity.bitvault.home.SecretNote
 import org.overcuriousity.bitvault.home.webLink
 import org.overcuriousity.bitvault.share.Opened
+import org.overcuriousity.bitvault.share.PageOffer
+import org.overcuriousity.bitvault.share.pageOffer
 
 /** An opened paste: words, its text or link, file names, burn and expiry; Back to the box. */
 @Composable
@@ -62,16 +64,18 @@ fun ContentsScreen(opened: Opened, onBack: () -> Unit, modifier: Modifier = Modi
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (link != null) Button(onClick = { view(ctx, link) }) { Text(stringResource(R.string.contents_open_link)) }
             if (opened.text.isNotEmpty()) {
-                OutlinedButton(onClick = { copyText(ctx, opened.text) }) { Text(stringResource(R.string.contents_copy)) }
+                OutlinedButton(onClick = { copyText(ctx, opened.text, opened.sensitive) }) { Text(stringResource(R.string.contents_copy)) }
                 OutlinedButton(onClick = { shareText(ctx, opened.text) }) { Text(stringResource(R.string.contents_share)) }
             }
         }
         if (opened.fileNames.isNotEmpty()) {
             Text(stringResource(R.string.contents_files), style = MaterialTheme.typography.titleMedium)
             opened.fileNames.forEach { Text(it, style = MonoStyle) }
-            val page = webLink(opened.link)
+            val offer = pageOffer(opened)
+            val page = if (offer == PageOffer.None) null else webLink(opened.link)
             if (page != null) {
                 OutlinedButton(onClick = { view(ctx, page) }) { Text(stringResource(R.string.contents_open_in_browser)) }
+                if (offer == PageOffer.Counted) Text(stringResource(R.string.contents_page_counts), color = BvColors.warning())
             }
         }
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.back)) }
@@ -135,10 +139,10 @@ private fun view(ctx: Context, url: String) {
     }
 }
 
-/** Copies the paste's text; text too large for the clipboard says so instead of crashing. */
-private fun copyText(ctx: Context, text: String) {
+/** Copies the paste's text (marked sensitive for Private and Secret); text too large for the clipboard says so instead of crashing. */
+private fun copyText(ctx: Context, text: String, sensitive: Boolean) {
     try {
-        copy(ctx, text)
+        copy(ctx, text, sensitive)
     } catch (e: RuntimeException) {
         Toast.makeText(ctx, R.string.contents_copy_failed, Toast.LENGTH_SHORT).show()
     }

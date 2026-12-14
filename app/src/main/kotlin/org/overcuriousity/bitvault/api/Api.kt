@@ -189,7 +189,7 @@ class Api(
 
     private suspend fun post(body: RequestBody): Created {
         val req = Request.Builder().url(url("pastes")).post(body).build()
-        val (code, text) = call(req)
+        val (code, text) = call(req, withUploaderPassword = true)
         if (code in 300..399) throw ApiError.Redirected
         if (code !in 200..299) throw errorFor(code, text)
         return decode(text)
@@ -220,18 +220,23 @@ class Api(
 
     /**
      * Runs the call, cancelling it when the coroutine is cancelled; returns status and body text.
-     * The uploader password is read off the caller's thread (the Keystore can be slow); one that
-     * cannot be a header value (OkHttp allows printable ASCII only) is reported, never sent.
+     * With `withUploaderPassword` (creating only: reads and lookups do not need it) the uploader
+     * password is read off the caller's thread (the Keystore can be slow); one that cannot be a
+     * header value (OkHttp allows printable ASCII only) is reported, never sent.
      */
-    private suspend fun call(request: Request): Pair<Int, String> {
-        val withPassword = withContext(Dispatchers.IO) {
-            val builder = request.newBuilder()
-            try {
-                uploaderPassword()?.takeIf { it.isNotEmpty() }?.let { builder.header("X-Uploader-Password", it) }
-            } catch (e: IllegalArgumentException) {
-                throw ApiError.UploaderPassword
+    private suspend fun call(request: Request, withUploaderPassword: Boolean = false): Pair<Int, String> {
+        val withPassword = if (!withUploaderPassword) {
+            request
+        } else {
+            withContext(Dispatchers.IO) {
+                val builder = request.newBuilder()
+                try {
+                    uploaderPassword()?.takeIf { it.isNotEmpty() }?.let { builder.header("X-Uploader-Password", it) }
+                } catch (e: IllegalArgumentException) {
+                    throw ApiError.UploaderPassword
+                }
+                builder.build()
             }
-            builder.build()
         }
         val call = client.newCall(withPassword)
         try {

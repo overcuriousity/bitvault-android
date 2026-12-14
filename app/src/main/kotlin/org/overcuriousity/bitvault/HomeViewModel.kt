@@ -72,8 +72,9 @@ sealed interface HomeState {
 /**
  * The home box: Home → Working → Create | Password → Contents, or Failed. The box's text, contents,
  * the text waiting for Settings and a Secret paste's container live in this ViewModel's memory
- * only (no SavedStateHandle): they survive a rotation, and after process death the screen starts
- * empty. Read passwords come in as CharArrays and are wiped after use.
+ * only (no SavedStateHandle): they survive a rotation, and after process death the home screen
+ * starts empty. (ShareActivity is another task: if Android kills the app while it is open, its
+ * intent, with the shared text, is delivered again.) Read passwords come in as CharArrays and are wiped after use.
  */
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val bv = app as App
@@ -166,7 +167,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         when (val r = afterRead(read)) {
             is Reading.Show -> {
                 secretRead = null
-                _state.value = HomeState.Contents(r.opened)
+                showContents(r.opened)
             }
             Reading.SecretPassword -> {
                 secretRead = read
@@ -232,6 +233,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         secretRead = null
+        showContents(opened)
+    }
+
+    /** The address was used: the box empties, so a second Submit cannot read again or, once burned, create a paste of the words. */
+    private fun showContents(opened: Opened) {
+        box.clearText()
         _state.value = HomeState.Contents(opened)
     }
 

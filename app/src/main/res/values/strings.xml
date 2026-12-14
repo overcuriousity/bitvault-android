@@ -139,6 +139,7 @@
     <string name="contents_share">Share</string>
     <string name="contents_files">Files</string>
     <string name="contents_open_in_browser">Open in browser</string>
+    <string name="contents_page_counts">Opening the page counts as another read.</string>
     <string name="contents_no_browser">No app here opens web links.</string>
     <string name="contents_share_failed">That text is too long to share from here. Copy it instead.</string>
     <string name="contents_copy_failed">That text is too long to copy from here. Select a part of it instead.</string>

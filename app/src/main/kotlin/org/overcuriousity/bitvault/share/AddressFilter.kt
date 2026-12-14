@@ -79,8 +79,8 @@ private fun parse(input: String, joined: Boolean): Boolean {
 
 /**
  * How many ways `parts` read as exactly three words (each part one word, in full or as a prefix,
- * or two or three whole words run together). bitvault refuses more than one reading with its
- * own sentence; that is its decision, so any reading is enough to ask.
+ * or two or three whole words run together). when more than one reading fits, the server
+ * decides: through /lookup it answers 404 and the app creates a paste. Any reading is enough to ask.
  */
 private fun readings(parts: List<String>, done: Int): Int {
     if (parts.isEmpty()) return if (done == 3) 1 else 0

@@ -19,12 +19,31 @@ class OpenedTest {
         files: List<FileItem> = emptyList(),
         short: String? = null,
         encrypted: Boolean = false,
-    ) = PasteRead("a-b-c", "https://x/a-b-c", short, "unlisted", kind, 5L, 0, true, encrypted, content, files)
+        burn: Int = 0,
+        burned: Boolean = true,
+        privacy: String = "unlisted",
+    ) = PasteRead("a-b-c", "https://x/a-b-c", short, privacy, kind, 5L, burn, burned, encrypted, content, files)
 
     @Test fun plain_text() {
         val o = opened(read())
-        assertEquals(Opened("a-b-c", "https://x/a-b-c", "hi", false, emptyList(), true, 5L), o)
+        assertEquals(Opened("a-b-c", "https://x/a-b-c", "hi", false, emptyList(), true, 0, 5L, false), o)
     }
+
+    @Test fun sensitive_for_private_and_secret_only() {
+        assertFalse(opened(read(privacy = "unlisted")).sensitive)
+        assertTrue(opened(read(privacy = "private")).sensitive)
+        assertTrue(opened(read(privacy = "secret")).sensitive)
+    }
+
+    private fun page(burn: Int = 0, burned: Boolean = false, files: List<String> = listOf("a")) = pageOffer(opened(read(files = files.map { FileItem(it, 1) }, burn = burn, burned = burned)))
+
+    @Test fun page_offer_hidden_without_files() = assertEquals(PageOffer.None, page(files = emptyList()))
+
+    @Test fun page_offer_hidden_when_burned() = assertEquals(PageOffer.None, page(burn = 1, burned = true))
+
+    @Test fun page_offer_plain_without_read_limit() = assertEquals(PageOffer.Plain, page())
+
+    @Test fun page_offer_counted_with_read_limit() = assertEquals(PageOffer.Counted, page(burn = 3))
 
     @Test fun url_kind_and_short_link() {
         val o = opened(read(content = "https://e.org", kind = "url", short = "https://x/s"))

@@ -19,8 +19,24 @@ data class Opened(
     val isLink: Boolean,
     val fileNames: List<String>,
     val burned: Boolean,
+    val burnAfterReads: Int,
     val expiresAt: Long?,
+    /** Private or Secret: its text is not for the clipboard history. */
+    val sensitive: Boolean,
 )
+
+/** Whether and how the paste's page may be offered in a browser. */
+enum class PageOffer { None, Plain, Counted }
+
+/**
+ * A burned paste's page and files are gone (the server serves them only with a grant this app does
+ * not keep). With a read limit left, opening the page counts another read and may burn the paste.
+ */
+fun pageOffer(o: Opened): PageOffer = when {
+    o.fileNames.isEmpty() || o.burned -> PageOffer.None
+    o.burnAfterReads > 0 -> PageOffer.Counted
+    else -> PageOffer.Plain
+}
 
 fun opened(read: PasteRead): Opened = Opened(
     words = read.words,
@@ -29,7 +45,9 @@ fun opened(read: PasteRead): Opened = Opened(
     isLink = read.kind == "url",
     fileNames = read.files.map { it.name },
     burned = read.burned,
+    burnAfterReads = read.burnAfterReads,
     expiresAt = read.expiresAt,
+    sensitive = read.privacy == "private" || read.privacy == "secret",
 )
 
 /**

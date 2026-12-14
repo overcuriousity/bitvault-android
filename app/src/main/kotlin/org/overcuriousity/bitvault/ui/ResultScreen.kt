@@ -88,9 +88,15 @@ internal fun expiryText(expiresAt: Long?, now: Long): String = when (val e = exp
     }
 }
 
-internal fun copy(ctx: Context, text: String) {
+/** `sensitive` keeps the clip out of keyboard suggestions and clipboard previews. */
+internal fun copy(ctx: Context, text: String, sensitive: Boolean = false) {
     val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return
-    cm.setPrimaryClip(ClipData.newPlainText("BitVault", text))
+    val clip = ClipData.newPlainText("BitVault", text)
+    if (sensitive) {
+        // The same key as ClipDescription.EXTRA_IS_SENSITIVE (API 33); older systems ignore it.
+        clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    }
+    cm.setPrimaryClip(clip)
     // Android 13+ shows its own confirmation.
     if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, R.string.copied, Toast.LENGTH_SHORT).show()
 }

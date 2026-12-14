@@ -203,8 +203,23 @@ class ApiTest {
     @Test fun non_ascii_uploader_password_is_uploader_password_error_without_a_request() {
         uploader = "Passwört"
         assertEquals(ApiError.UploaderPassword, failure { api.create("x", emptyList(), opts(), null) })
-        assertEquals(ApiError.UploaderPassword, failure { api.config() })
         assertEquals(0, server.requestCount)
+    }
+
+    @Test fun uploader_password_goes_only_with_create() {
+        uploader = "up"
+        server.enqueue(MockResponse.Builder().body(configJson).build())
+        runBlocking { api.config() }
+        assertNull(server.takeRequest().headers["X-Uploader-Password"])
+        server.enqueue(MockResponse.Builder().code(404).build())
+        runBlocking { api.lookup("a b c") }
+        assertNull(server.takeRequest().headers["X-Uploader-Password"])
+        server.enqueue(MockResponse.Builder().body(readJson).build())
+        runBlocking { api.read("a-b-c", null) }
+        assertNull(server.takeRequest().headers["X-Uploader-Password"])
+        server.enqueue(MockResponse.Builder().body(createdJson).build())
+        runBlocking { api.create("t", emptyList(), opts(), null) }
+        assertEquals("up", server.takeRequest().headers["X-Uploader-Password"])
     }
 
     @Test fun transport_errors_map() {
