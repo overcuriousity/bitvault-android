@@ -73,7 +73,7 @@ fun ResultScreen(created: Created, onDone: () -> Unit) {
 }
 
 @Composable
-private fun expiryText(expiresAt: Long?, now: Long): String = when (val e = expiresIn(expiresAt, now)) {
+internal fun expiryText(expiresAt: Long?, now: Long): String = when (val e = expiresIn(expiresAt, now)) {
     ExpiresIn.Never -> stringResource(R.string.never_expires)
     is ExpiresIn.In -> {
         val res = when (e.unit) {
@@ -88,14 +88,20 @@ private fun expiryText(expiresAt: Long?, now: Long): String = when (val e = expi
     }
 }
 
-private fun copy(ctx: Context, text: String) {
+/** `sensitive` keeps the clip out of keyboard suggestions and clipboard previews. */
+internal fun copy(ctx: Context, text: String, sensitive: Boolean = false) {
     val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return
-    cm.setPrimaryClip(ClipData.newPlainText("BitVault", text))
+    val clip = ClipData.newPlainText("BitVault", text)
+    if (sensitive) {
+        // The same key as ClipDescription.EXTRA_IS_SENSITIVE (API 33); older systems ignore it.
+        clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    }
+    cm.setPrimaryClip(clip)
     // Android 13+ shows its own confirmation.
     if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, R.string.copied, Toast.LENGTH_SHORT).show()
 }
 
-private fun shareLink(ctx: Context, link: String) {
+internal fun shareLink(ctx: Context, link: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
     // Not back into this app's own share target.
     val chooser = Intent.createChooser(send, null)

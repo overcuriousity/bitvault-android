@@ -8,8 +8,9 @@ Install: `./gradlew :app:installDebug` (or `adb install app/build/outputs/apk/de
 
 ## First run and settings
 
-- [ ] Open BitVault from the launcher: Settings shows. Enter a public https address and tap Check:
-      the instance title and version show.
+- [ ] Open BitVault from the launcher: the home box shows. Tap the settings icon: Settings shows,
+      Back returns to the box. Enter a public https address and tap Check: the instance title and
+      version show.
 - [ ] Enter `http://192.168.x.y:port` with "Allow plain http" off, tap Check: "Enter an https
       address, or allow plain http for a local address." Turn the switch on, Check: title shows.
 - [ ] `http://example.org` with the switch on: the same address sentence (not a local address).
@@ -27,6 +28,65 @@ Install: `./gradlew :app:installDebug` (or `adb install app/build/outputs/apk/de
       password stays in the field.
 - [ ] Change the address to another server and Save: the saved uploader password is dropped.
 - [ ] Defaults offer only the server's privacy levels and expiry choices; Save stores them.
+
+## Home box and opening pastes
+
+Use bitvault 2026.12.2 or newer (with `lookup`) unless a check says otherwise. Make the pastes
+on the web.
+
+- [ ] Fresh install, nothing saved: type text, Submit: Settings opens ("your text waits here");
+      after Save the text goes on (here: the share sheet for it). Back from Settings instead
+      returns to the box with the text still in it.
+- [ ] Submit stays disabled while the box is empty or only spaces.
+- [ ] Type the words of an Unlisted text paste as `apple banana cherry`, as `Apple-Banana-Cherry`,
+      as 4-letter prefixes (`appl bana cher`), and paste its full link and its short link: each
+      opens the contents screen with the same paste.
+- [ ] Contents: the words large, "Expires in …" or "Never expires", the text selectable (long
+      press selects), Copy puts it on the clipboard, Share offers other apps (not BitVault).
+- [ ] A link paste (made with a URL as the content): the link shows; Open link opens the browser.
+- [ ] A paste with files: their names, and Open in browser opens the paste's page.
+- [ ] A paste with files and a read limit (e.g. 3): Open in browser shows "Opening the page counts
+      as another read." next to it. Opening the last read's files (burned): no Open in browser, only
+      "This was the last read. The paste is gone now."
+- [ ] Copy on a Private or Secret paste's text: the clipboard preview (Android 13+) hides it.
+- [ ] After a paste opens, Back shows an empty box.
+- [ ] Text that is no paste's address (e.g. `hello world`): the share sheet opens with it as its
+      text; after Done or Close the box is empty.
+- [ ] Very long text in the box (paste 1 MB): no lookup request reaches the server (server log),
+      it goes straight to creating. With a server text limit below its size: "The text can be at
+      most … KB." and the text stays in the box. With a limit above it: the share sheet, or "That
+      text is too long to pass on here. …" — never a crash.
+- [ ] Only text that could be an address is looked up (server log: no `POST /api/v1/lookup` for
+      prose, a password like `hunter2!`, four words such as `correct horse battery staple`, or a
+      link to another host). A Secret paste whose text is itself three BIP39 words still reaches
+      `/lookup` first (accepted: such text is an address).
+- [ ] Type text, rotate the phone, switch dark mode: the text stays in the box. Type text, put the
+      app in the background, `adb shell am kill org.overcuriousity.bitvault`, return: the box is
+      empty.
+- [ ] A Private password typed with a line break (paste one in): "That password does not open
+      this paste. …", no request reaches the server.
+- [ ] Known: Cancel on "Asking the server…" after the read was already sent may lose a
+      burn-after-reading paste (the server counted the read; the app dropped the answer).
+- [ ] Old server (2026.12.1, no `lookup`): typing a paste's words creates a new paste with those
+      words as its text; no "not found" sentence.
+- [ ] Private paste made on the web: typing its words shows the password field. A wrong
+      password: "That password does not open this paste. …" and the field is empty; the right
+      one (also one with an umlaut, e.g. `Passwört`, set on the web) shows the text.
+- [ ] Secret paste made on the web (text and one file): the password field shows; "Deriving the
+      key…" while it opens; the text and the file name match; Open in browser opens its page.
+- [ ] Secret paste with burn after 1 read: the password screen says it was the last read; a
+      wrong password, then the right one, opens it without a second request (server log: one
+      GET). The contents say "This was the last read. The paste is gone now." Rotating the phone
+      on the contents screen keeps them and reads nothing again.
+- [ ] Unlisted paste with burn after 1 read: the contents show its text and the "gone now"
+      line; Back, then typing the words again: a new paste is created (the old one is gone).
+- [ ] Too many lookups in a row (lookup budget): "Too many tries in a short time. Wait a minute
+      and try again." and Back returns to the box.
+- [ ] Airplane mode on Submit: "The server could not be reached. …" and Back.
+- [ ] On the contents screen and on the password screen (with a password typed): put the app in
+      the background, `adb shell am kill org.overcuriousity.bitvault`, return: the empty box
+      shows; nothing was read again (server log), no password restored.
+- [ ] System Back on every screen but the box returns to the box; on the box it leaves the app.
 
 ## Sharing
 

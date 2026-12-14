@@ -113,4 +113,34 @@
     <string name="share_link">Share link</string>
     <string name="copied">Copied.</string>
     <string name="done">Done</string>
+
+    <!-- Home -->
+    <string name="home_intro">Type or paste the three words or link of a paste to open it. Anything else becomes a new paste.</string>
+    <string name="home_box">Words, link or text</string>
+    <string name="home_submit">Submit</string>
+    <string name="home_working">Asking the server…</string>
+    <string name="home_rate_limited">Too many tries in a short time. Wait a minute and try again.</string>
+    <string name="home_text_limit">The text can be at most %1$d KB.</string>
+    <string name="home_hand_off_failed">That text is too long to pass on here. Save it as a file and share the file to BitVault.</string>
+    <string name="settings_first_home">Set up your bitvault server first; your text waits here.</string>
+
+    <!-- Contents -->
+    <string name="contents_private">This paste is Private. Enter its password to open it.</string>
+    <string name="contents_secret">This paste is Secret. Its password opens it on this phone.</string>
+    <string name="contents_read_counted">This read was counted. Try the password here; going back means reading the paste again.</string>
+    <string name="contents_read_last">That was the last read: the paste is gone from the server. Only this screen still holds it.</string>
+    <string name="contents_wrong_password">That password does not open this paste. Check it and try again.</string>
+    <string name="contents_opening">Opening…</string>
+    <string name="contents_opening_secret">Deriving the key…</string>
+    <string name="contents_open">Open</string>
+    <string name="contents_burned">This was the last read. The paste is gone now.</string>
+    <string name="contents_open_link">Open link</string>
+    <string name="contents_copy">Copy</string>
+    <string name="contents_share">Share</string>
+    <string name="contents_files">Files</string>
+    <string name="contents_open_in_browser">Open in browser</string>
+    <string name="contents_page_counts">Opening the page counts as another read.</string>
+    <string name="contents_no_browser">No app here opens web links.</string>
+    <string name="contents_share_failed">That text is too long to share from here. Copy it instead.</string>
+    <string name="contents_copy_failed">That text is too long to copy from here. Select a part of it instead.</string>
 </resources>

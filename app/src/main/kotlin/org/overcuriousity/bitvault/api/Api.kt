@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -72,6 +73,45 @@ class Api(
         val (code, body) = call(req)
         if (code in 300..399) throw ApiError.Redirected
         if (code == 404) throw ApiError.TooOld
+        if (code !in 200..299) throw errorFor(code, body)
+        return decode(body)
+    }
+
+    /**
+     * Looks for a paste whose words appear in `text`; null when none does. Text over 512 UTF-8
+     * bytes is never sent: no three words fit in it that a shorter text would not hold.
+     */
+    suspend fun lookup(text: String): Found? {
+        if (text.toByteArray(Charsets.UTF_8).size > LOOKUP_MAX_BYTES) return null
+        val body = buildJsonObject { put("text", text) }.toString().toRequestBody("application/json".toMediaType())
+        val req = Request.Builder().url(url("lookup")).post(body).build()
+        val (code, resp) = call(req)
+        if (code in 300..399) throw ApiError.Redirected
+        if (code == 404) return null
+        if (code !in 200..299) throw errorFor(code, resp)
+        return decode(resp)
+    }
+
+    /**
+     * Reads a paste. `password` is for Private and Secret pastes; the caller wipes it. OkHttp takes
+     * a header value only as a String, so one String copy of it exists until collected. It goes out
+     * as raw UTF-8, which is how the server reads it.
+     */
+    suspend fun read(words: String, password: CharArray?): PasteRead {
+        val builder = Request.Builder().url(url("pastes", words)).get()
+        if (password != null) {
+            // `addUnsafeNonAscii` does not check the value: a line break would end the header and
+            // could start another. No paste password holds a control character (tab aside).
+            if (password.any { (it < ' ' && it != '\t') || it == '\u007f' }) throw ApiError.WrongPassword
+            builder.headers(Headers.Builder().addUnsafeNonAscii("X-Paste-Password", String(password)).build())
+        }
+        val (code, body) = call(builder.build())
+        if (code in 300..399) throw ApiError.Redirected
+        when (code) {
+            401 -> throw ApiError.PasswordRequired
+            403 -> throw ApiError.WrongPassword
+            404 -> throw ApiError.NotFound
+        }
         if (code !in 200..299) throw errorFor(code, body)
         return decode(body)
     }
@@ -149,7 +189,7 @@ class Api(
 
     private suspend fun post(body: RequestBody): Created {
         val req = Request.Builder().url(url("pastes")).post(body).build()
-        val (code, text) = call(req)
+        val (code, text) = call(req, withUploaderPassword = true)
         if (code in 300..399) throw ApiError.Redirected
         if (code !in 200..299) throw errorFor(code, text)
         return decode(text)
@@ -180,18 +220,23 @@ class Api(
 
     /**
      * Runs the call, cancelling it when the coroutine is cancelled; returns status and body text.
-     * The uploader password is read off the caller's thread (the Keystore can be slow); one that
-     * cannot be a header value (OkHttp allows printable ASCII only) is reported, never sent.
+     * With `withUploaderPassword` (creating only: reads and lookups do not need it) the uploader
+     * password is read off the caller's thread (the Keystore can be slow); one that cannot be a
+     * header value (OkHttp allows printable ASCII only) is reported, never sent.
      */
-    private suspend fun call(request: Request): Pair<Int, String> {
-        val withPassword = withContext(Dispatchers.IO) {
-            val builder = request.newBuilder()
-            try {
-                uploaderPassword()?.takeIf { it.isNotEmpty() }?.let { builder.header("X-Uploader-Password", it) }
-            } catch (e: IllegalArgumentException) {
-                throw ApiError.UploaderPassword
+    private suspend fun call(request: Request, withUploaderPassword: Boolean = false): Pair<Int, String> {
+        val withPassword = if (!withUploaderPassword) {
+            request
+        } else {
+            withContext(Dispatchers.IO) {
+                val builder = request.newBuilder()
+                try {
+                    uploaderPassword()?.takeIf { it.isNotEmpty() }?.let { builder.header("X-Uploader-Password", it) }
+                } catch (e: IllegalArgumentException) {
+                    throw ApiError.UploaderPassword
+                }
+                builder.build()
             }
-            builder.build()
         }
         val call = client.newCall(withPassword)
         try {
@@ -252,6 +297,8 @@ class Api(
     }
 
     private companion object {
+        const val LOOKUP_MAX_BYTES = 512
+
         fun openGuarded(file: SharedFile): InputStream = try {
             GuardedStream(file.open())
         } catch (e: CancellationException) {
